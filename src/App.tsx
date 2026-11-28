@@ -35,6 +35,7 @@ import { InteractiveParticleField } from './components/InteractiveParticleField'
 import { NeonCursorEffect } from './components/NeonCursorEffect';
 import { WhatsAppButton } from './components/WhatsAppButton';
 import { ViewportLazyMount } from './components/ViewportLazyMount';
+import { CrystalNetworkBackground } from './components/CrystalNetworkBackground';
 import {
   HandshakeGraphic,
   PortfolioSceneGraphic,
@@ -1871,38 +1872,14 @@ export default function App() {
     <MotionConfig reducedMotion="user">
       <div
         id="top"
-        className="relative min-h-screen bg-[#050311] text-slate-100 overflow-x-clip"
+        className="relative min-h-screen bg-[#04020b] text-slate-100 overflow-x-clip"
       >
-        {/* Ambient Neon Blue + Purple Atmospheric Backlights (GPU-friendly radial gradients) */}
-        <div
-          className="pointer-events-none fixed inset-0 z-0 transform-gpu"
-          style={{ opacity: Math.min(1, config.theme.glowIntensity * 0.75) }}
-        >
-          <div
-            className="absolute -top-40 left-[12%] w-[780px] h-[680px] rounded-full"
-            style={{
-              background: `radial-gradient(circle, ${config.theme.primaryBlue}26 0%, transparent 68%)`,
-            }}
-          />
-          <div
-            className="absolute top-0 -right-24 w-[840px] h-[720px] rounded-full"
-            style={{
-              background: `radial-gradient(circle, ${config.theme.primaryPurple}2e 0%, transparent 68%)`,
-            }}
-          />
-          <div
-            className="absolute top-[42%] -left-40 w-[700px] h-[700px] rounded-full"
-            style={{
-              background: `radial-gradient(circle, ${config.theme.primaryBlue}20 0%, transparent 68%)`,
-            }}
-          />
-          <div
-            className="absolute -bottom-24 right-[15%] w-[780px] h-[580px] rounded-full"
-            style={{
-              background: `radial-gradient(circle, ${config.theme.primaryPurple}26 0%, transparent 68%)`,
-            }}
-          />
-        </div>
+        {/* Crystal Wireframe Polyhedron, Lattice Mesh & Bokeh Backdrop */}
+        <CrystalNetworkBackground
+          primaryBlue={config.theme.primaryBlue}
+          primaryPurple={config.theme.primaryPurple}
+          glowIntensity={config.theme.glowIntensity}
+        />
 
         {/* Hidden Global Photo Uploader Inputs */}
         <input
