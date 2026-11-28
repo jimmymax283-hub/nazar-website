@@ -44,13 +44,13 @@
         "visible": true
       },
       {
-        "id": "testimonials-contact",
-        "label": "Testimonials & Contact",
+        "id": "recent-work",
+        "label": "Recently Work (AI UGC)",
         "visible": true
       },
       {
-        "id": "location-map",
-        "label": "Studio Location Map",
+        "id": "testimonials-contact",
+        "label": "Testimonials & Contact",
         "visible": true
       }
     ]
@@ -174,19 +174,19 @@
     "stats": [
       {
         "id": "stat-clients",
-        "value": "100+",
+        "value": "8",
         "label": "Happy Clients",
         "iconKey": "clients"
       },
       {
         "id": "stat-rating",
-        "value": "4.9/5",
+        "value": "4.0/5",
         "label": "Client Satisfaction",
         "iconKey": "rating"
       },
       {
         "id": "stat-reach",
-        "value": "1M+",
+        "value": "5",
         "label": "Reach Delivered",
         "iconKey": "reach"
       }
@@ -274,37 +274,72 @@
       }
     ]
   },
+  "recentWork": {
+    "kicker": "AI UGC Video Production",
+    "headingPrefix": "Recently",
+    "headingHighlight": "Work",
+    "subtitle": "Short-form AI-assisted UGC videos crafted to hook viewers and showcase products naturally.",
+    "videos": [
+      {
+        "id": "ugc-reel-1",
+        "title": "Skincare Product Hook Reel",
+        "format": "AI UGC Video Showcase",
+        "caption": "AI-scripted product demo with clean creator pacing, studio lighting look, and crisp captions.",
+        "duration": "0:11",
+        "posterKey": "skincare",
+        "videoUrl": "./videos/ugc-reel-1-1795905076140.mp4"
+      },
+      {
+        "id": "ugc-reel-2",
+        "title": "Tech Unboxing & Review Reel",
+        "format": "AI UGC Video Showcase",
+        "caption": "Scroll-stopping unboxing sequence paired with AI voiceover and conversion-focused cuts.",
+        "duration": "0:10",
+        "posterKey": "tech",
+        "videoUrl": "./videos/ugc-reel-2-1795905085733.mp4"
+      }
+    ]
+  },
   "testimonials": {
     "kicker": "Testimonials",
     "heading": "What Our Clients Say",
-    "subtitle": "Trusted by businesses and creators worldwide.",
+    "subtitle": "Honest feedback from businesses and creators we've worked with.",
     "items": [
       {
-        "id": "test-ahmed",
-        "quote": "Nazar Jalalzai transformed our online presence. His strategies are outstanding and delivered measurable growth within weeks.",
-        "author": "Ahmed Khan",
-        "role": "CEO",
-        "company": "TechVision",
+        "id": "test-bilal",
+        "quote": "Nazar ran Meta ads for our online clothing page for the first time and helped us get steady daily WhatsApp inquiries. He replies on time and explains everything clearly without overpromising.",
+        "author": "Bilal Raza",
+        "role": "Owner",
+        "company": "Raza Menswear, Lahore",
         "rating": 5,
-        "initials": "AK"
+        "initials": "BR"
       },
       {
-        "id": "test-sara",
-        "quote": "Our Shopify store conversion rate doubled after Nazar redesigned our funnel and took over our Meta Ads creative testing.",
-        "author": "Sara Al-Mansoor",
+        "id": "test-ayesha",
+        "quote": "I needed help setting up my Instagram page and Reels. Nazar edited clean short videos for my kitchen brand and guided me on what to post each week. Very good experience working with him.",
+        "author": "Ayesha Siddiqui",
         "role": "Founder",
-        "company": "Aura Botanics",
-        "rating": 5,
-        "initials": "SA"
+        "company": "Zayka Homemade, Karachi",
+        "rating": 4,
+        "initials": "AS"
       },
       {
-        "id": "test-daniel",
-        "quote": "From brand visuals to daily social execution, Nazar brings rare clarity and speed. Every dollar spent is tracked to real ROI.",
-        "author": "Daniel Brooks",
-        "role": "Marketing Director",
-        "company": "Veloce Apparel",
+        "id": "test-usman",
+        "quote": "We asked Nazar to organize our Shopify store products and improve the mobile layout. The store looks much cleaner now and customers find items easily. Honest and hardworking.",
+        "author": "Usman Tariq",
+        "role": "Co-Founder",
+        "company": "PakCraft Leather, Sialkot",
+        "rating": 4,
+        "initials": "UT"
+      },
+      {
+        "id": "test-hamza",
+        "quote": "Very cooperative guy. He started our Facebook ad campaign on a small budget, checked the results with us every few days, and helped bring real local buyers to our page.",
+        "author": "Hamza Qureshi",
+        "role": "Manager",
+        "company": "Qureshi Electronics, Islamabad",
         "rating": 5,
-        "initials": "DB"
+        "initials": "HQ"
       }
     ]
   },
@@ -314,7 +349,7 @@
     "headingHighlight": "Together!",
     "subtitle": "Have a project in mind? Let's turn your ideas into success.",
     "ctaText": "Contact Me",
-    "email": "jimmymax283@gmail.com",
+    "email": "nazarjalalzai36@gmail.com",
     "phone": "+92 3098059749",
     "location": "Pakistan · Remote Worldwide",
     "whatsappEnabled": true,
@@ -353,7 +388,7 @@
     ],
     "studioMap": {
       "heading": "Agency Studio & Global Coverage",
-      "subtitle": "Find our hub on the map or search any city in Edit Mode to set your studio pin.",
+      "subtitle": "Connect with our studio worldwide or open the map to view our hub and contact channels.",
       "studioLabel": "Nazar Jalalzai Studio",
       "lat": 25.2048,
       "lng": 55.2708,

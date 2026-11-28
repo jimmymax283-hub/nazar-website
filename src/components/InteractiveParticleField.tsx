@@ -76,8 +76,8 @@ export const InteractiveParticleField: React.FC<
 
     let width = host.clientWidth || 1200;
     let height = host.clientHeight || 560;
-    let dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-    const activeCount = width < 640 ? Math.min(count, 24) : count;
+    let dpr = Math.min(window.devicePixelRatio || 1, width < 768 ? 1.5 : 2);
+    const activeCount = width < 640 ? Math.min(count, 22) : count;
 
     const particles: Particle[] = Array.from({ length: activeCount }, (_, i) => {
       const tone: Particle['tone'] =
@@ -127,7 +127,7 @@ export const InteractiveParticleField: React.FC<
     const resizeCanvas = () => {
       const nextW = host.clientWidth || 1200;
       const nextH = host.clientHeight || 560;
-      dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      dpr = Math.min(window.devicePixelRatio || 1, nextW < 768 ? 1.5 : 2);
 
       if (width > 0 && height > 0) {
         const sx = nextW / width;

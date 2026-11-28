@@ -2,8 +2,12 @@ import 'dotenv/config';
 import express from 'express';
 import fs from 'fs';
 import path from 'path';
+import { execFile } from 'child_process';
+import { promisify } from 'util';
 import { fileURLToPath } from 'url';
 import { GoogleGenAI, ThinkingLevel } from '@google/genai';
+
+const execFileAsync = promisify(execFile);
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -280,6 +284,13 @@ const PUBLIC_SITE_CONFIG_FILE = path.resolve(__dirname, 'public', 'site-config.j
 async function startServer() {
   const app = express();
   app.use(express.json({ limit: '15mb' }));
+  app.use(
+    '/videos',
+    express.static(path.resolve(__dirname, 'public', 'videos'), {
+      acceptRanges: true,
+      maxAge: '1h',
+    })
+  );
 
   app.get('/api/health', (_req, res) => {
     res.json({ ok: true });
@@ -330,6 +341,245 @@ async function startServer() {
       res.status(500).json({ error: 'Unable to save website configuration.' });
     }
   });
+
+  const finalizeUploadedVideo = async (
+    rawPath: string,
+    destPath: string,
+    ext: string
+  ) => {
+    let isWebReadyH264 = false;
+    try {
+      const { stdout } = await execFileAsync('ffprobe', [
+        '-v',
+        'error',
+        '-select_streams',
+        'v:0',
+        '-show_entries',
+        'stream=codec_name,pix_fmt',
+        '-of',
+        'default=noprint_wrappers=1:nokey=1',
+        rawPath,
+      ]);
+      const lines = stdout
+        .trim()
+        .split(/\r?\n/)
+        .map((s) => s.trim().toLowerCase());
+      isWebReadyH264 =
+        lines[0] === 'h264' &&
+        (lines[1] === 'yuv420p' || lines[1] === 'yuvj420p' || !lines[1]);
+    } catch {
+      isWebReadyH264 = false;
+    }
+
+    let processed = false;
+    if (ext === 'mp4' || ext === 'mov' || ext === 'm4v') {
+      try {
+        if (isWebReadyH264) {
+          // Instant (<150ms) lossless remux moving moov atom to byte 0
+          await execFileAsync('ffmpeg', [
+            '-y',
+            '-v',
+            'error',
+            '-i',
+            rawPath,
+            '-c',
+            'copy',
+            '-movflags',
+            '+faststart',
+            destPath,
+          ]);
+        } else {
+          // Non-H.264 (e.g., iPhone HEVC .mov): ultrafast web transcode
+          await execFileAsync('ffmpeg', [
+            '-y',
+            '-v',
+            'error',
+            '-i',
+            rawPath,
+            '-c:v',
+            'libx264',
+            '-preset',
+            'ultrafast',
+            '-crf',
+            '23',
+            '-pix_fmt',
+            'yuv420p',
+            '-c:a',
+            'aac',
+            '-b:a',
+            '128k',
+            '-movflags',
+            '+faststart',
+            destPath,
+          ]);
+        }
+        processed = fs.existsSync(destPath) && fs.statSync(destPath).size > 0;
+      } catch {
+        processed = false;
+      }
+    }
+
+    if (processed) {
+      try {
+        fs.unlinkSync(rawPath);
+      } catch {
+        // Ignore cleanup error
+      }
+    } else {
+      fs.renameSync(rawPath, destPath);
+    }
+  };
+
+  app.post(
+    '/api/upload-video-chunk',
+    express.raw({
+      type: ['application/octet-stream', 'video/*'],
+      limit: '6mb',
+    }),
+    async (req, res) => {
+      try {
+        const rawUploadId = String(req.query.uploadId || '');
+        const safeUploadId = rawUploadId.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48);
+        const rawSlot = String(req.query.slot || 'ugc-video');
+        const safeSlot =
+          rawSlot.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32) || 'ugc-video';
+        const rawExt = String(req.query.ext || 'mp4')
+          .toLowerCase()
+          .replace(/[^a-z0-9]/g, '');
+        const allowedExts = new Set(['mp4', 'webm', 'mov', 'm4v']);
+        const ext = allowedExts.has(rawExt) ? rawExt : 'mp4';
+
+        const chunkIndex = Number(req.query.chunkIndex);
+        const totalChunks = Number(req.query.totalChunks);
+        const buffer = req.body;
+
+        if (
+          !safeUploadId ||
+          !Number.isInteger(chunkIndex) ||
+          !Number.isInteger(totalChunks) ||
+          chunkIndex < 0 ||
+          totalChunks <= 0 ||
+          chunkIndex >= totalChunks ||
+          !Buffer.isBuffer(buffer) ||
+          buffer.length === 0
+        ) {
+          res.status(400).json({ error: 'Invalid upload chunk parameters.' });
+          return;
+        }
+
+        const videosDir = path.resolve(__dirname, 'public', 'videos');
+        fs.mkdirSync(videosDir, { recursive: true });
+
+        const partPath = path.resolve(videosDir, `.tmp-${safeUploadId}.${ext}`);
+        if (!partPath.startsWith(videosDir + path.sep)) {
+          res.status(400).json({ error: 'Invalid upload path.' });
+          return;
+        }
+
+        if (chunkIndex === 0 && fs.existsSync(partPath)) {
+          fs.unlinkSync(partPath);
+        }
+
+        fs.appendFileSync(partPath, buffer);
+
+        if (chunkIndex < totalChunks - 1) {
+          res.json({ ok: true, complete: false, chunkIndex });
+          return;
+        }
+
+        // Final chunk received: clean old videos for this slot & faststart-finalize
+        for (const existing of fs.readdirSync(videosDir)) {
+          if (existing.startsWith(`${safeSlot}-`)) {
+            try {
+              fs.unlinkSync(path.join(videosDir, existing));
+            } catch {
+              // Ignore unlink errors
+            }
+          }
+        }
+
+        const stamp = Date.now();
+        const outExt = ext === 'mov' || ext === 'm4v' ? 'mp4' : ext;
+        const filename = `${safeSlot}-${stamp}.${outExt}`;
+        const destPath = path.resolve(videosDir, filename);
+        if (!destPath.startsWith(videosDir + path.sep)) {
+          res.status(400).json({ error: 'Invalid destination path.' });
+          return;
+        }
+
+        await finalizeUploadedVideo(partPath, destPath, ext);
+        res.json({ ok: true, complete: true, url: `./videos/${filename}` });
+      } catch (err) {
+        console.error('Failed chunked video upload:', err);
+        res.status(500).json({ error: 'Failed to store uploaded video chunk.' });
+      }
+    }
+  );
+
+  app.post(
+    '/api/upload-video',
+    express.raw({
+      type: [
+        'video/mp4',
+        'video/webm',
+        'video/quicktime',
+        'video/x-m4v',
+        'application/octet-stream',
+      ],
+      limit: '120mb',
+    }),
+    async (req, res) => {
+      try {
+        const rawSlot = String(req.query.slot || 'ugc-video');
+        const safeSlot = rawSlot.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32) || 'ugc-video';
+        const rawExt = String(req.query.ext || 'mp4').toLowerCase().replace(/[^a-z0-9]/g, '');
+        const allowedExts = new Set(['mp4', 'webm', 'mov', 'm4v']);
+        const ext = allowedExts.has(rawExt) ? rawExt : 'mp4';
+
+        const buffer = req.body;
+        if (!Buffer.isBuffer(buffer) || buffer.length === 0) {
+          res.status(400).json({ error: 'Empty video file.' });
+          return;
+        }
+
+        const videosDir = path.resolve(__dirname, 'public', 'videos');
+        fs.mkdirSync(videosDir, { recursive: true });
+
+        for (const existing of fs.readdirSync(videosDir)) {
+          if (existing.startsWith(`${safeSlot}-`)) {
+            try {
+              fs.unlinkSync(path.join(videosDir, existing));
+            } catch {
+              // Ignore unlink errors
+            }
+          }
+        }
+
+        const stamp = Date.now();
+        const rawFilename = `${safeSlot}-${stamp}.raw.${ext}`;
+        const rawPath = path.resolve(videosDir, rawFilename);
+        const outExt = ext === 'mov' || ext === 'm4v' ? 'mp4' : ext;
+        const filename = `${safeSlot}-${stamp}.${outExt}`;
+        const destPath = path.resolve(videosDir, filename);
+
+        if (
+          !rawPath.startsWith(videosDir + path.sep) ||
+          !destPath.startsWith(videosDir + path.sep)
+        ) {
+          res.status(400).json({ error: 'Invalid destination path.' });
+          return;
+        }
+
+        fs.writeFileSync(rawPath, buffer);
+        await finalizeUploadedVideo(rawPath, destPath, ext);
+
+        res.json({ ok: true, url: `./videos/${filename}` });
+      } catch (err) {
+        console.error('Failed to save uploaded video:', err);
+        res.status(500).json({ error: 'Failed to store uploaded video file.' });
+      }
+    }
+  );
 
   app.post('/api/chat', async (req, res) => {
     const body = req.body as {

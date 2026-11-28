@@ -44,7 +44,7 @@ class AppErrorBoundary extends React.Component<
               A component failed to load in this browser environment. Please reload the page or contact us directly.
             </p>
             <div className="text-xs text-slate-400">
-              WhatsApp / Call: +92 3098059749 · Email: jimmymax283@gmail.com
+              WhatsApp / Call: +92 3098059749 · Email: nazarjalalzai36@gmail.com
             </div>
             <button
               type="button"

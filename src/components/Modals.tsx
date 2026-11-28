@@ -609,6 +609,9 @@ export const ContactModal: React.FC<{
                       {srv.title}
                     </option>
                   ))}
+                  <option value="AI UGC Video Production">
+                    AI UGC Video Production
+                  </option>
                   <option value="Full Brand Growth Package">
                     Full Brand Growth Package
                   </option>

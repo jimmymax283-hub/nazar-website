@@ -27,8 +27,19 @@ export type PageSectionId =
   | 'services'
   | 'about'
   | 'portfolio'
+  | 'recent-work'
   | 'testimonials-contact'
   | 'location-map';
+
+export interface RecentWorkVideo {
+  id: string;
+  title: string;
+  format: string;
+  caption: string;
+  duration: string;
+  posterKey: 'skincare' | 'tech';
+  videoUrl: string;
+}
 
 export interface SectionLayoutItem {
   id: PageSectionId;
@@ -151,6 +162,13 @@ export interface SiteConfig {
     subtitle: string;
     ctaText: string;
     projects: PortfolioProject[];
+  };
+  recentWork: {
+    kicker: string;
+    headingPrefix: string;
+    headingHighlight: string;
+    subtitle: string;
+    videos: RecentWorkVideo[];
   };
   testimonials: {
     kicker: string;

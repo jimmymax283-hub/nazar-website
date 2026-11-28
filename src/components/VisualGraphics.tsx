@@ -1,5 +1,11 @@
-import React, { useState } from 'react';
-import { motion, useMotionValue, useSpring, useTransform } from 'motion/react';
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  motion,
+  useInView,
+  useMotionValue,
+  useSpring,
+  useTransform,
+} from 'motion/react';
 import { PortfolioVisualType, ServiceIconKey } from '../types/siteConfig';
 import { NJEmblem } from './NJEmblem';
 
@@ -311,7 +317,14 @@ export const HandshakeGraphic: React.FC<{
   floatIntensity = 1,
   rotationSpeed = 1,
 }) => {
-  const [pulseBoost, setPulseBoost] = useState(0);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const isInView = useInView(containerRef, { amount: 0.35 });
+  const wasInViewRef = useRef(false);
+
+  const [isGreetingBurst, setIsGreetingBurst] = useState(false);
+  const burstTimerRef = useRef<number | null>(null);
+  const isDraggingRef = useRef(false);
+
   const pointerX = useMotionValue(0);
   const pointerY = useMotionValue(0);
   const smoothX = useSpring(pointerX, { stiffness: 200, damping: 24 });
@@ -320,7 +333,37 @@ export const HandshakeGraphic: React.FC<{
   const tiltX = useTransform(smoothY, [-0.5, 0.5], [10, -10]);
   const tiltY = useTransform(smoothX, [-0.5, 0.5], [-12, 12]);
 
+  const triggerShake = () => {
+    if (burstTimerRef.current !== null) {
+      window.clearTimeout(burstTimerRef.current);
+    }
+    setIsGreetingBurst(false);
+    window.requestAnimationFrame(() => {
+      setIsGreetingBurst(true);
+      burstTimerRef.current = window.setTimeout(() => {
+        setIsGreetingBurst(false);
+        burstTimerRef.current = null;
+      }, 1550);
+    });
+  };
+
+  useEffect(() => {
+    if (isInView && !wasInViewRef.current) {
+      triggerShake();
+    }
+    wasInViewRef.current = isInView;
+  }, [isInView]);
+
+  useEffect(() => {
+    return () => {
+      if (burstTimerRef.current !== null) {
+        window.clearTimeout(burstTimerRef.current);
+      }
+    };
+  }, []);
+
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType === 'touch') return;
     const rect = e.currentTarget.getBoundingClientRect();
     pointerX.set((e.clientX - rect.left) / rect.width - 0.5);
     pointerY.set((e.clientY - rect.top) / rect.height - 0.5);
@@ -331,43 +374,67 @@ export const HandshakeGraphic: React.FC<{
     pointerY.set(0);
   };
 
-  const cycleDuration = Math.max(2.2, 4.4 / Math.max(0.3, rotationSpeed));
-  const amp = Math.max(0.25, floatIntensity);
+  const cycleDuration = Math.max(1.5, 2.4 / Math.max(0.4, rotationSpeed));
+  const amp = Math.max(0.35, floatIntensity);
 
   return (
     <div
+      ref={containerRef}
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
-      onClick={() => setPulseBoost((n) => n + 1)}
-      className="relative flex items-center justify-center w-full max-w-[380px] mx-auto h-[265px] sm:h-[290px] select-none cursor-pointer"
-      aria-label="Human and digital collaboration handshake"
+      onClick={() => {
+        if (!isDraggingRef.current) {
+          triggerShake();
+        }
+      }}
+      title="Drag to move or tap to shake hands"
+      className="relative flex items-center justify-center w-full max-w-[380px] mx-auto h-[265px] sm:h-[290px] select-none cursor-grab active:cursor-grabbing"
+      aria-label="Interactive human and digital collaboration handshake"
     >
-      {/* Soft Multi-Layered Neon Aura Backdrop */}
+      {/* Soft Multi-Layered Neon Aura Backdrop (GPU-friendly radial gradient) */}
       <motion.div
-        animate={{
-          scale: [0.95, 1.07, 0.95],
-          opacity: [0.42, 0.65, 0.42],
-        }}
+        animate={
+          isInView
+            ? {
+                scale: isGreetingBurst ? [0.95, 1.18, 1.0] : [0.94, 1.08, 0.94],
+                opacity: isGreetingBurst ? [0.45, 0.85, 0.5] : [0.38, 0.62, 0.38],
+              }
+            : { scale: 0.95, opacity: 0.38 }
+        }
         transition={{
-          repeat: Infinity,
-          duration: cycleDuration * 1.15,
+          repeat: isGreetingBurst ? 0 : Infinity,
+          duration: isGreetingBurst ? 1.2 : cycleDuration * 1.25,
           ease: 'easeInOut',
         }}
-        className="absolute w-64 h-64 rounded-full blur-3xl pointer-events-none"
+        className="absolute w-72 h-72 rounded-full pointer-events-none"
         style={{
-          background: `radial-gradient(circle, ${primaryPurple} 0%, ${primaryBlue} 50%, transparent 74%)`,
+          background: `radial-gradient(circle, ${primaryPurple}55 0%, ${primaryBlue}35 45%, transparent 72%)`,
         }}
       />
 
-      {/* Interactive 2.5D Perspective Stage */}
+      {/* Interactive Movable & 2.5D Perspective Stage */}
       <motion.div
+        drag
+        dragConstraints={{ top: -24, bottom: 24, left: -28, right: 28 }}
+        dragElastic={0.32}
+        dragSnapToOrigin
+        dragTransition={{ bounceStiffness: 260, bounceDamping: 20 }}
+        onDragStart={() => {
+          isDraggingRef.current = true;
+        }}
+        onDragEnd={() => {
+          triggerShake();
+          window.setTimeout(() => {
+            isDraggingRef.current = false;
+          }, 80);
+        }}
         style={{
           transformPerspective: 1000,
           rotateX: tiltX,
           rotateY: tiltY,
           transformStyle: 'preserve-3d',
         }}
-        whileHover={{ scale: 1.03 }}
+        whileHover={{ scale: 1.04 }}
         whileTap={{ scale: 0.97 }}
         transition={{ duration: 0.2 }}
         className="relative w-full h-full flex items-center justify-center"
@@ -425,14 +492,14 @@ export const HandshakeGraphic: React.FC<{
             </linearGradient>
 
             <radialGradient id="hs-clasp-aura" cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stopColor="#E0F2FE" stopOpacity="0.9" />
-              <stop offset="35%" stopColor={primaryBlue} stopOpacity="0.45" />
-              <stop offset="70%" stopColor={primaryPurple} stopOpacity="0.2" />
+              <stop offset="0%" stopColor="#E0F2FE" stopOpacity="0.95" />
+              <stop offset="35%" stopColor={primaryBlue} stopOpacity="0.52" />
+              <stop offset="70%" stopColor={primaryPurple} stopOpacity="0.24" />
               <stop offset="100%" stopColor={primaryPurple} stopOpacity="0" />
             </radialGradient>
 
             <filter id="hs-soft-glow" x="-30%" y="-30%" width="160%" height="160%">
-              <feGaussianBlur stdDeviation="4.5" result="blur" />
+              <feGaussianBlur stdDeviation="3" result="blur" />
               <feMerge>
                 <feMergeNode in="blur" />
                 <feMergeNode in="SourceGraphic" />
@@ -440,15 +507,19 @@ export const HandshakeGraphic: React.FC<{
             </filter>
           </defs>
 
-          {/* Back Orbital Energy Rings (Counter-drifting subtly) */}
+          {/* Back Orbital Energy Rings */}
           <motion.g
-            animate={{
-              rotate: [-1.5, 1.5, -1.5],
-              scale: [0.99, 1.02, 0.99],
-            }}
+            animate={
+              isInView
+                ? {
+                    rotate: [-1.8, 1.8, -1.8],
+                    scale: [0.99, 1.02, 0.99],
+                  }
+                : undefined
+            }
             transition={{
               repeat: Infinity,
-              duration: cycleDuration * 1.6,
+              duration: cycleDuration * 1.7,
               ease: 'easeInOut',
             }}
             style={{ transformOrigin: '190px 130px' }}
@@ -481,57 +552,109 @@ export const HandshakeGraphic: React.FC<{
             />
           </motion.g>
 
-          {/* Animated Handshake Assembly (Organic Pump + Breathing Clasp) */}
+          {/* Animated Handshake Assembly — Enthusiastic Welcome Shake on View + Continuous Alive Shake */}
           <motion.g
-            key={pulseBoost}
-            initial={pulseBoost > 0 ? { scale: 0.96, y: 5 } : false}
-            animate={{
-              y: [-4 * amp, 4 * amp, -4 * amp],
-              rotate: [-1.8 * amp, 1.6 * amp, -1.8 * amp],
-              scale: 1,
-            }}
-            transition={{
-              y: {
-                repeat: Infinity,
-                duration: cycleDuration,
-                ease: 'easeInOut',
-              },
-              rotate: {
-                repeat: Infinity,
-                duration: cycleDuration,
-                ease: 'easeInOut',
-              },
-              scale: { duration: 0.35, ease: [0.16, 1, 0.3, 1] },
-            }}
+            animate={
+              isInView
+                ? isGreetingBurst
+                  ? {
+                      y: [0, -14 * amp, 12 * amp, -12 * amp, 10 * amp, -7 * amp, 0],
+                      rotate: [0, -4.8 * amp, 4.2 * amp, -4.2 * amp, 3.2 * amp, -2 * amp, 0],
+                      scale: [0.96, 1.03, 1, 1.02, 1],
+                    }
+                  : {
+                      y: [-6 * amp, 6 * amp, -6 * amp],
+                      rotate: [-2.4 * amp, 2.4 * amp, -2.4 * amp],
+                      scale: 1,
+                    }
+                : { y: 0, rotate: 0, scale: 1 }
+            }
+            transition={
+              isGreetingBurst
+                ? {
+                    duration: 1.45,
+                    ease: 'easeInOut',
+                  }
+                : {
+                    y: {
+                      repeat: Infinity,
+                      duration: cycleDuration,
+                      ease: 'easeInOut',
+                    },
+                    rotate: {
+                      repeat: Infinity,
+                      duration: cycleDuration,
+                      ease: 'easeInOut',
+                    },
+                    scale: { duration: 0.35, ease: [0.16, 1, 0.3, 1] },
+                  }
+            }
             style={{ transformOrigin: '192px 132px' }}
           >
+            {/* Expanding Clasp Shockwave Ring on Handshake */}
+            {isGreetingBurst && (
+              <motion.circle
+                cx="192"
+                cy="132"
+                r="26"
+                stroke="#93C5FD"
+                strokeWidth="2.5"
+                initial={{ scale: 0.5, opacity: 0.9 }}
+                animate={{ scale: [0.6, 2.1, 2.6], opacity: [0.9, 0.45, 0] }}
+                transition={{ duration: 1.15, ease: 'easeOut' }}
+                style={{ transformOrigin: '192px 132px' }}
+              />
+            )}
+
             {/* Expanding Clasp Resonance Halo */}
             <motion.circle
               cx="192"
               cy="132"
-              r="36"
+              r="38"
               fill="url(#hs-clasp-aura)"
-              animate={{
-                scale: [0.85, 1.32, 0.85],
-                opacity: [0.32, 0.68, 0.32],
-              }}
+              animate={
+                isInView
+                  ? {
+                      scale: isGreetingBurst ? [0.85, 1.5, 0.95, 1.35, 0.95] : [0.88, 1.28, 0.88],
+                      opacity: isGreetingBurst ? [0.4, 0.95, 0.45, 0.8, 0.4] : [0.32, 0.68, 0.32],
+                    }
+                  : { scale: 0.9, opacity: 0.3 }
+              }
               transition={{
-                repeat: Infinity,
-                duration: cycleDuration,
+                repeat: isGreetingBurst ? 0 : Infinity,
+                duration: isGreetingBurst ? 1.35 : cycleDuration,
                 ease: 'easeInOut',
               }}
               style={{ transformOrigin: '192px 132px' }}
             />
 
-            {/* LEFT: HUMAN FOREARM + SUIT CUFF + ANATOMICAL HAND */}
+            {/* LEFT: HUMAN FOREARM + SUIT CUFF + ANATOMICAL HAND (Reaches In & Pivots on Shake) */}
             <motion.g
-              animate={{ rotate: [-0.8, 1.1, -0.8] }}
-              transition={{
-                repeat: Infinity,
-                duration: cycleDuration,
-                ease: 'easeInOut',
-              }}
-              style={{ transformOrigin: '165px 135px' }}
+              animate={
+                isInView
+                  ? isGreetingBurst
+                    ? {
+                        x: [-14, 0, 1, 0],
+                        rotate: [-5, 5.5, -4.5, 4, -2.5, 0],
+                        y: [2, -4, 4, -3, 2, 0],
+                      }
+                    : {
+                        x: 0,
+                        rotate: [-2.2, 2.5, -2.2],
+                        y: [-1.5, 1.5, -1.5],
+                      }
+                  : { x: -6, rotate: 0, y: 0 }
+              }
+              transition={
+                isGreetingBurst
+                  ? { duration: 1.45, ease: 'easeInOut' }
+                  : {
+                      repeat: Infinity,
+                      duration: cycleDuration,
+                      ease: 'easeInOut',
+                    }
+              }
+              style={{ transformOrigin: '110px 152px' }}
             >
               {/* Tailored Navy Suit Sleeve */}
               <path
@@ -594,15 +717,33 @@ export const HandshakeGraphic: React.FC<{
               />
             </motion.g>
 
-            {/* RIGHT: CYBERNETIC ROBOTIC FOREARM + ARTICULATED HAND */}
+            {/* RIGHT: CYBERNETIC ROBOTIC FOREARM + ARTICULATED HAND (Reaches In & Pivots Counter-Harmonic on Shake) */}
             <motion.g
-              animate={{ rotate: [0.9, -1.0, 0.9] }}
-              transition={{
-                repeat: Infinity,
-                duration: cycleDuration,
-                ease: 'easeInOut',
-              }}
-              style={{ transformOrigin: '215px 125px' }}
+              animate={
+                isInView
+                  ? isGreetingBurst
+                    ? {
+                        x: [14, 0, -1, 0],
+                        rotate: [5, -5.5, 4.5, -4, 2.5, 0],
+                        y: [2, -4, 4, -3, 2, 0],
+                      }
+                    : {
+                        x: 0,
+                        rotate: [2.2, -2.5, 2.2],
+                        y: [-1.5, 1.5, -1.5],
+                      }
+                  : { x: 6, rotate: 0, y: 0 }
+              }
+              transition={
+                isGreetingBurst
+                  ? { duration: 1.45, ease: 'easeInOut' }
+                  : {
+                      repeat: Infinity,
+                      duration: cycleDuration,
+                      ease: 'easeInOut',
+                    }
+              }
+              style={{ transformOrigin: '260px 108px' }}
             >
               {/* Robotic Forearm Inner Chassis */}
               <path
@@ -703,10 +844,14 @@ export const HandshakeGraphic: React.FC<{
 
           {/* Front Sweeping Glossy Neon Portal Ribbon (Overlaps Arms for 3D Depth) */}
           <motion.g
-            animate={{
-              y: [1.5, -2.5, 1.5],
-              opacity: [0.82, 1, 0.82],
-            }}
+            animate={
+              isInView
+                ? {
+                    y: [1.5, -2.5, 1.5],
+                    opacity: [0.82, 1, 0.82],
+                  }
+                : undefined
+            }
             transition={{
               repeat: Infinity,
               duration: cycleDuration * 1.4,
@@ -742,10 +887,14 @@ export const HandshakeGraphic: React.FC<{
               cy={dot.cy}
               r={dot.r}
               fill={dot.color}
-              animate={{
-                y: [-5, 5, -5],
-                opacity: [0.35, 0.95, 0.35],
-              }}
+              animate={
+                isInView
+                  ? {
+                      y: [-5, 5, -5],
+                      opacity: [0.35, 0.95, 0.35],
+                    }
+                  : undefined
+              }
               transition={{
                 repeat: Infinity,
                 duration: 3.2 + idx * 0.5,

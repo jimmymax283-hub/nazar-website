@@ -5,6 +5,7 @@ import {
   createContactShadowTexture,
   createEmblemTexture,
 } from '../utils/proceduralTextures';
+import { getOptimalPixelRatio, isSoftwareWebGL } from '../utils/webglDetect';
 
 interface Hero3DLogoProps {
   monogram: string;
@@ -64,15 +65,7 @@ export const Hero3DLogo: React.FC<Hero3DLogoProps> = ({
     const mount = containerRef.current;
     if (!mount) return;
 
-    const isSoftwareGl = (() => {
-      const gl = document.createElement('canvas').getContext('webgl2');
-      if (!gl) return true;
-      const ext = gl.getExtension('WEBGL_debug_renderer_info');
-      const param = ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER;
-      const gpu = String(gl.getParameter(param));
-      gl.getExtension('WEBGL_lose_context')?.loseContext();
-      return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
-    })();
+    const isSoftwareGl = isSoftwareWebGL();
 
     const width = mount.clientWidth || 520;
     const height = mount.clientHeight || 480;
@@ -97,11 +90,7 @@ export const Hero3DLogo: React.FC<Hero3DLogoProps> = ({
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.15;
-    renderer.setPixelRatio(
-      isSoftwareGl
-        ? 1
-        : Math.min(window.devicePixelRatio || 1, isMobile ? 1.25 : 1.75)
-    );
+    renderer.setPixelRatio(getOptimalPixelRatio(isSoftwareGl, isMobile));
     renderer.setSize(width, height);
     renderer.shadowMap.enabled = !isSoftwareGl && !isMobile;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -407,11 +396,20 @@ export const Hero3DLogo: React.FC<Hero3DLogoProps> = ({
       if (!mount) return;
       const w = mount.clientWidth || 520;
       const h = mount.clientHeight || 480;
+      const mobileNow =
+        window.innerWidth < 768 ||
+        window.matchMedia('(pointer: coarse)').matches;
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
+      renderer.setPixelRatio(getOptimalPixelRatio(isSoftwareGl, mobileNow));
       renderer.setSize(w, h);
     };
     window.addEventListener('resize', onResize);
+    const resizeObserver =
+      typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(onResize)
+        : null;
+    resizeObserver?.observe(mount);
 
     const clock = new THREE.Clock();
     let frameId = 0;
@@ -554,6 +552,7 @@ export const Hero3DLogo: React.FC<Hero3DLogoProps> = ({
       mount.removeEventListener('pointerdown', onPointerDown);
       window.removeEventListener('pointerup', onPointerUp);
       window.removeEventListener('resize', onResize);
+      resizeObserver?.disconnect();
 
       sphereGeo.dispose();
       coreMat.dispose();
@@ -588,7 +587,7 @@ export const Hero3DLogo: React.FC<Hero3DLogoProps> = ({
   }, []);
 
   return (
-    <div className="relative w-full h-[360px] sm:h-[440px] lg:h-[500px] select-none cursor-grab active:cursor-grabbing touch-pan-y">
+    <div className="relative w-full h-[340px] sm:h-[420px] lg:h-[480px] 2xl:h-[540px] select-none cursor-grab active:cursor-grabbing touch-pan-y">
       <div
         ref={containerRef}
         className="w-full h-full touch-pan-y"

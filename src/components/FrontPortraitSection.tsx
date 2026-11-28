@@ -101,19 +101,19 @@ export const FrontPortraitSection: React.FC<FrontPortraitSectionProps> = ({
       id="portrait"
       className="relative pt-8 pb-12 lg:pt-10 lg:pb-16 overflow-x-clip"
     >
-      <div className="max-w-7xl mx-auto px-6">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
+      <div className="max-w-7xl 2xl:max-w-[1520px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-12">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 2xl:gap-14 items-center">
           {/* Left / Front Full Image 3D Stage */}
           <div
             className="lg:col-span-7 relative"
             onPointerMove={handlePointerMove}
             onPointerLeave={handlePointerLeave}
           >
-            {/* Ambient Neon Glow Ring Behind Full Photo */}
+            {/* Ambient Neon Glow Ring Behind Full Photo (zero-blur GPU-friendly radial gradient) */}
             <div
-              className="pointer-events-none absolute -inset-4 rounded-[32px] opacity-60 blur-3xl"
+              className="pointer-events-none absolute -inset-6 rounded-[36px] opacity-70"
               style={{
-                background: `radial-gradient(circle at 30% 25%, ${config.theme.primaryBlue}55, transparent 60%), radial-gradient(circle at 75% 75%, ${config.theme.primaryPurple}60, transparent 65%)`,
+                background: `radial-gradient(circle at 30% 25%, ${config.theme.primaryBlue}42, transparent 58%), radial-gradient(circle at 75% 75%, ${config.theme.primaryPurple}4a, transparent 62%)`,
               }}
             />
 
@@ -145,6 +145,8 @@ export const FrontPortraitSection: React.FC<FrontPortraitSectionProps> = ({
                   <img
                     src={config.portrait.imageDataUrl}
                     alt={`${config.portrait.caption} — ${config.portrait.badgeText}`}
+                    decoding="async"
+                    fetchPriority="high"
                     className={`w-full h-full ${
                       config.portrait.imageFit === 'contain'
                         ? 'object-contain bg-[#060414]'
@@ -377,7 +379,7 @@ export const FrontPortraitSection: React.FC<FrontPortraitSectionProps> = ({
               )}
             </div>
 
-            <h2 className="font-display text-3xl sm:text-4xl lg:text-[42px] font-bold tracking-tight leading-[1.12] text-white text-balance">
+            <h2 className="font-display text-3xl sm:text-4xl lg:text-[42px] 2xl:text-5xl font-bold tracking-tight leading-[1.12] text-white text-balance">
               <InlineEditableText
                 value={config.portrait.headline}
                 editMode={editMode}

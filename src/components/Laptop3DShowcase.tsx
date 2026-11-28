@@ -6,6 +6,7 @@ import {
   createEmblemTexture,
   createHoloCardTexture,
 } from '../utils/proceduralTextures';
+import { getOptimalPixelRatio, isSoftwareWebGL } from '../utils/webglDetect';
 
 interface Laptop3DShowcaseProps {
   monogram: string;
@@ -60,15 +61,7 @@ export const Laptop3DShowcase: React.FC<Laptop3DShowcaseProps> = ({
     const mount = mountRef.current;
     if (!mount) return;
 
-    const isSoftwareGl = (() => {
-      const gl = document.createElement('canvas').getContext('webgl2');
-      if (!gl) return true;
-      const ext = gl.getExtension('WEBGL_debug_renderer_info');
-      const param = ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER;
-      const gpu = String(gl.getParameter(param));
-      gl.getExtension('WEBGL_lose_context')?.loseContext();
-      return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
-    })();
+    const isSoftwareGl = isSoftwareWebGL();
 
     const width = mount.clientWidth || 460;
     const height = mount.clientHeight || 400;
@@ -94,11 +87,7 @@ export const Laptop3DShowcase: React.FC<Laptop3DShowcaseProps> = ({
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.15;
-    renderer.setPixelRatio(
-      isSoftwareGl
-        ? 1
-        : Math.min(window.devicePixelRatio || 1, isMobile ? 1.25 : 1.75)
-    );
+    renderer.setPixelRatio(getOptimalPixelRatio(isSoftwareGl, isMobile));
     renderer.setSize(width, height);
     mount.appendChild(renderer.domElement);
 
@@ -396,11 +385,20 @@ export const Laptop3DShowcase: React.FC<Laptop3DShowcaseProps> = ({
       if (!mount) return;
       const w = mount.clientWidth || 460;
       const h = mount.clientHeight || 400;
+      const mobileNow =
+        window.innerWidth < 768 ||
+        window.matchMedia('(pointer: coarse)').matches;
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
+      renderer.setPixelRatio(getOptimalPixelRatio(isSoftwareGl, mobileNow));
       renderer.setSize(w, h);
     };
     window.addEventListener('resize', onResize);
+    const resizeObserver =
+      typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(onResize)
+        : null;
+    resizeObserver?.observe(mount);
 
     const clock = new THREE.Clock();
     let frameId = 0;
@@ -521,6 +519,7 @@ export const Laptop3DShowcase: React.FC<Laptop3DShowcaseProps> = ({
       mount.removeEventListener('pointerdown', onPointerDown);
       window.removeEventListener('pointerup', onPointerUp);
       window.removeEventListener('resize', onResize);
+      resizeObserver?.disconnect();
 
       pedestalDiscGeo.dispose();
       pedestalDiscMat.dispose();
@@ -562,7 +561,7 @@ export const Laptop3DShowcase: React.FC<Laptop3DShowcaseProps> = ({
   }, []);
 
   return (
-    <div className="relative w-full h-[320px] sm:h-[380px] select-none cursor-grab active:cursor-grabbing touch-pan-y">
+    <div className="relative w-full h-[300px] sm:h-[360px] lg:h-[400px] 2xl:h-[440px] select-none cursor-grab active:cursor-grabbing touch-pan-y">
       <div
         ref={mountRef}
         className="w-full h-full touch-pan-y"

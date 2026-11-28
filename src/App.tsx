@@ -30,31 +30,50 @@ import {
   SocialPlatform,
 } from './types/siteConfig';
 import { NJEmblem } from './components/NJEmblem';
-import { Hero3DLogo } from './components/Hero3DLogo';
 import { FrontPortraitSection } from './components/FrontPortraitSection';
 import { InteractiveParticleField } from './components/InteractiveParticleField';
 import { NeonCursorEffect } from './components/NeonCursorEffect';
 import { WhatsAppButton } from './components/WhatsAppButton';
-import { VisitorChatbot } from './components/VisitorChatbot';
+import { ViewportLazyMount } from './components/ViewportLazyMount';
 import {
   HandshakeGraphic,
   PortfolioSceneGraphic,
   ServiceIconGraphic,
 } from './components/VisualGraphics';
-import {
-  AboutModal,
-  ContactModal,
-  IntroModal,
-  PortfolioModal,
-  ServiceDetailModal,
-} from './components/Modals';
 import { Motion3DCard } from './components/Motion3DCard';
 import { InlineEditableText } from './components/InlineEditableText';
+import { RecentUgcSection } from './components/RecentUgcSection';
+
+const Hero3DLogo = lazy(() =>
+  import('./components/Hero3DLogo').then((m) => ({ default: m.Hero3DLogo }))
+);
 
 const Laptop3DShowcase = lazy(() =>
   import('./components/Laptop3DShowcase').then((m) => ({
     default: m.Laptop3DShowcase,
   }))
+);
+
+const VisitorChatbot = lazy(() =>
+  import('./components/VisitorChatbot').then((m) => ({
+    default: m.VisitorChatbot,
+  }))
+);
+
+const IntroModal = lazy(() =>
+  import('./components/Modals').then((m) => ({ default: m.IntroModal }))
+);
+const ServiceDetailModal = lazy(() =>
+  import('./components/Modals').then((m) => ({ default: m.ServiceDetailModal }))
+);
+const PortfolioModal = lazy(() =>
+  import('./components/Modals').then((m) => ({ default: m.PortfolioModal }))
+);
+const AboutModal = lazy(() =>
+  import('./components/Modals').then((m) => ({ default: m.AboutModal }))
+);
+const ContactModal = lazy(() =>
+  import('./components/Modals').then((m) => ({ default: m.ContactModal }))
 );
 
 const STORAGE_KEY = 'nj_agency_site_config_v1';
@@ -119,6 +138,20 @@ function mergeSiteConfig(raw: unknown): SiteConfig {
       ? [...frontDefaults, ...savedSections]
       : DEFAULT_SITE_CONFIG.layout.sections;
 
+  if (!mergedSections.some((s) => s.id === 'recent-work')) {
+    const portfolioIdx = mergedSections.findIndex((s) => s.id === 'portfolio');
+    const recentWorkEntry: SectionLayoutItem = {
+      id: 'recent-work',
+      label: 'Recently Work (AI UGC)',
+      visible: true,
+    };
+    if (portfolioIdx >= 0) {
+      mergedSections.splice(portfolioIdx + 1, 0, recentWorkEntry);
+    } else {
+      mergedSections.push(recentWorkEntry);
+    }
+  }
+
   const videoEditingDefault =
     DEFAULT_SITE_CONFIG.services.items.find(
       (item: ServiceItem) => item.id === 'srv-video-editing'
@@ -143,6 +176,30 @@ function mergeSiteConfig(raw: unknown): SiteConfig {
       )
     : DEFAULT_SITE_CONFIG.about.specialties;
 
+  const savedStats = Array.isArray(parsed.about?.stats)
+    ? parsed.about.stats.map((st) => {
+        if (st.id === 'stat-clients' && st.value === '100+') {
+          return { ...st, value: '8' };
+        }
+        if (st.id === 'stat-rating' && st.value === '4.9/5') {
+          return { ...st, value: '4.0/5' };
+        }
+        if (st.id === 'stat-reach' && st.value === '1M+') {
+          return { ...st, value: '5' };
+        }
+        return st;
+      })
+    : DEFAULT_SITE_CONFIG.about.stats;
+
+  const hasLegacyTestimonials =
+    Array.isArray(parsed.testimonials?.items) &&
+    parsed.testimonials.items.some(
+      (t) =>
+        t.id === 'test-ahmed' ||
+        t.id === 'test-sara' ||
+        t.id === 'test-daniel'
+    );
+
   return {
     ...DEFAULT_SITE_CONFIG,
     ...parsed,
@@ -158,13 +215,30 @@ function mergeSiteConfig(raw: unknown): SiteConfig {
       ...DEFAULT_SITE_CONFIG.about,
       ...parsed.about,
       specialties: savedSpecialties,
+      stats: savedStats,
     },
+    recentWork: {
+      ...DEFAULT_SITE_CONFIG.recentWork,
+      ...parsed.recentWork,
+      videos:
+        Array.isArray(parsed.recentWork?.videos) &&
+        parsed.recentWork.videos.length > 0
+          ? parsed.recentWork.videos
+          : DEFAULT_SITE_CONFIG.recentWork.videos,
+    },
+    testimonials: hasLegacyTestimonials
+      ? DEFAULT_SITE_CONFIG.testimonials
+      : {
+          ...DEFAULT_SITE_CONFIG.testimonials,
+          ...parsed.testimonials,
+        },
     contact: {
       ...DEFAULT_SITE_CONFIG.contact,
       ...parsed.contact,
       email:
         !parsed.contact?.email ||
-        parsed.contact.email === 'hello@nazarjalalzai.com'
+        parsed.contact.email === 'hello@nazarjalalzai.com' ||
+        parsed.contact.email === 'jimmymax283@gmail.com'
           ? DEFAULT_SITE_CONFIG.contact.email
           : parsed.contact.email,
       phone:
@@ -264,14 +338,38 @@ export default function App() {
         if (!active) return;
 
         if (hasRemote && loadedConfig) {
+          const remoteHydrated = mergeSiteConfig(loadedConfig);
           if (!hasSavedLocalConfigRef.current) {
-            const hydrated = mergeSiteConfig(loadedConfig);
-            setConfig(hydrated);
+            setConfig(remoteHydrated);
             try {
-              localStorage.setItem(STORAGE_KEY, JSON.stringify(hydrated));
+              localStorage.setItem(STORAGE_KEY, JSON.stringify(remoteHydrated));
             } catch {
               // Ignore quota errors
             }
+          } else {
+            // Hydrate uploaded Recent Work video URLs if local cache had empty slots
+            setConfig((prev) => {
+              const mergedVideos = prev.recentWork.videos.map((v, idx) => {
+                const remoteVideo =
+                  remoteHydrated.recentWork.videos.find((rv) => rv.id === v.id) ||
+                  remoteHydrated.recentWork.videos[idx];
+                if (!v.videoUrl && remoteVideo?.videoUrl) {
+                  return remoteVideo;
+                }
+                return v;
+              });
+              const changed = mergedVideos.some(
+                (v, i) => v.videoUrl !== prev.recentWork.videos[i]?.videoUrl
+              );
+              if (!changed) return prev;
+              return {
+                ...prev,
+                recentWork: {
+                  ...prev.recentWork,
+                  videos: mergedVideos,
+                },
+              };
+            });
           }
         } else if (hasSavedLocalConfigRef.current) {
           // Promote pre-existing local edits to server persistence automatically
@@ -484,8 +582,8 @@ export default function App() {
               floatIntensity={config.theme.floatIntensity}
               count={52}
             />
-            <div className="relative z-10 max-w-7xl mx-auto px-6">
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-8 items-center">
+            <div className="relative z-10 max-w-7xl 2xl:max-w-[1520px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-12">
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-8 2xl:gap-14 items-center">
                 {/* Left Copy Column */}
                 <motion.div
                   initial={{ opacity: 0, y: 18 }}
@@ -509,7 +607,7 @@ export default function App() {
                     <EditBadge section="hero" label="Hero" />
                   </div>
 
-                  <h1 className="font-display text-4xl sm:text-5xl lg:text-[56px] font-bold tracking-tight leading-[1.08] text-white text-balance">
+                  <h1 className="font-display text-4xl sm:text-5xl lg:text-[54px] 2xl:text-[64px] font-bold tracking-tight leading-[1.08] text-white text-balance">
                     <InlineEditableText
                       as="span"
                       value={config.hero.headlineLine1}
@@ -606,15 +704,26 @@ export default function App() {
                   style={{ y: heroStageY, scale: heroStageScale }}
                   className="lg:col-span-6 relative"
                 >
-                  <Hero3DLogo
-                    monogram={config.brand.monogram}
-                    primaryBlue={config.theme.primaryBlue}
-                    primaryPurple={config.theme.primaryPurple}
-                    rotationSpeed={config.theme.rotationSpeed}
-                    glowIntensity={config.theme.glowIntensity}
-                    full3DSpin={config.theme.full3DSpin}
-                    floatIntensity={config.theme.floatIntensity}
-                  />
+                  <ViewportLazyMount
+                    rootMargin="450px"
+                    fallback={
+                      <div className="relative w-full h-[340px] sm:h-[420px] lg:h-[480px] 2xl:h-[540px] flex items-center justify-center">
+                        <div className="relative flex items-center justify-center w-52 h-52 sm:w-64 sm:h-64 rounded-full border border-violet-400/25 bg-[radial-gradient(circle,rgba(139,92,246,0.22),rgba(5,3,17,0.92)_72%)] shadow-[0_0_60px_rgba(99,102,241,0.28)]">
+                          <NJEmblem monogram={config.brand.monogram} size={96} />
+                        </div>
+                      </div>
+                    }
+                  >
+                    <Hero3DLogo
+                      monogram={config.brand.monogram}
+                      primaryBlue={config.theme.primaryBlue}
+                      primaryPurple={config.theme.primaryPurple}
+                      rotationSpeed={config.theme.rotationSpeed}
+                      glowIntensity={config.theme.glowIntensity}
+                      full3DSpin={config.theme.full3DSpin}
+                      floatIntensity={config.theme.floatIntensity}
+                    />
+                  </ViewportLazyMount>
                   <p className="text-center text-xs text-slate-400 mt-1">
                     Drag to rotate 3D {config.brand.monogram} emblem
                   </p>
@@ -658,7 +767,7 @@ export default function App() {
             transition={{ duration: 0.55, ease: SECTION_EASE }}
             className="py-16 lg:py-20"
           >
-            <div className="max-w-7xl mx-auto px-6">
+            <div className="max-w-7xl 2xl:max-w-[1520px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-12">
               <div className="text-center max-w-2xl mx-auto space-y-3 mb-12">
                 <div className="flex items-center justify-center gap-3 text-xs sm:text-sm font-medium text-slate-300">
                   <span className="h-px w-8 bg-violet-400/50" />
@@ -675,7 +784,7 @@ export default function App() {
                   <span className="h-px w-8 bg-violet-400/50" />
                 </div>
 
-                <h2 className="font-display text-3xl sm:text-4xl font-bold text-white text-balance">
+                <h2 className="font-display text-3xl sm:text-4xl 2xl:text-[42px] font-bold text-white text-balance">
                   <InlineEditableText
                     value={config.services.headingPrefix}
                     editMode={editMode}
@@ -749,7 +858,7 @@ export default function App() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-5 2xl:gap-6">
                 {config.services.items.map((service, idx) => (
                   <Motion3DCard
                     key={service.id}
@@ -768,6 +877,8 @@ export default function App() {
                           <img
                             src={service.imageUrl}
                             alt={service.title}
+                            loading="lazy"
+                            decoding="async"
                             referrerPolicy="no-referrer"
                             className={
                               service.imageFit === 'cover'
@@ -962,13 +1073,16 @@ export default function App() {
             transition={{ duration: 0.55, ease: SECTION_EASE }}
             className="py-16 lg:py-24"
           >
-            <div className="max-w-7xl mx-auto px-6">
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
+            <div className="max-w-7xl 2xl:max-w-[1520px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-12">
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-8 lg:gap-10 2xl:gap-14 items-center">
                 {/* Left: Interactive 3D Laptop Showcase */}
-                <div className="lg:col-span-5">
-                  <Suspense
+                <div className="md:col-span-12 lg:col-span-5">
+                  <ViewportLazyMount
+                    rootMargin="450px"
                     fallback={
-                      <div className="w-full h-[380px] sm:h-[420px] rounded-2xl bg-white/[0.02] border border-white/10" />
+                      <div className="w-full h-[300px] sm:h-[360px] lg:h-[400px] 2xl:h-[440px] rounded-2xl bg-[radial-gradient(circle,rgba(99,102,241,0.16),rgba(5,3,17,0.85)_72%)] border border-white/10 flex items-center justify-center">
+                        <NJEmblem monogram={config.brand.monogram} size={76} />
+                      </div>
                     }
                   >
                     <Laptop3DShowcase
@@ -979,11 +1093,11 @@ export default function App() {
                       rotationSpeed={config.theme.rotationSpeed}
                       floatIntensity={config.theme.floatIntensity}
                     />
-                  </Suspense>
+                  </ViewportLazyMount>
                 </div>
 
                 {/* Center: About Me Bio & Specialties */}
-                <div className="lg:col-span-4 space-y-5">
+                <div className="md:col-span-7 lg:col-span-4 space-y-5">
                   <div className="flex flex-wrap items-center gap-3">
                     <div className="flex items-center gap-2.5 text-xs sm:text-sm font-medium text-slate-300">
                       <span className="h-px w-6 bg-violet-400/60" />
@@ -1066,7 +1180,7 @@ export default function App() {
                 </div>
 
                 {/* Right: Impact Stats Card & Handwritten Tagline */}
-                <div className="lg:col-span-3 space-y-5">
+                <div className="md:col-span-5 lg:col-span-3 space-y-5">
                   <div className="glass-panel rounded-2xl p-6 space-y-6">
                     {config.about.stats.map((stat, idx) => (
                       <div
@@ -1136,7 +1250,7 @@ export default function App() {
               floatIntensity={config.theme.floatIntensity}
               count={44}
             />
-            <div className="relative z-10 max-w-7xl mx-auto px-6">
+            <div className="relative z-10 max-w-7xl 2xl:max-w-[1520px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-12">
               <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-6 mb-10">
                 <div className="space-y-2">
                   <div className="flex flex-wrap items-center gap-3">
@@ -1253,7 +1367,7 @@ export default function App() {
                 )}
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 items-start">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 2xl:gap-6 items-start">
                 {config.portfolio.projects.map((project, idx) => (
                   <Motion3DCard
                     key={project.id}
@@ -1273,6 +1387,8 @@ export default function App() {
                         <img
                           src={project.imageUrl}
                           alt={project.title}
+                          loading="lazy"
+                          decoding="async"
                           referrerPolicy="no-referrer"
                           className={
                             project.imageFit === 'cover'
@@ -1451,6 +1567,28 @@ export default function App() {
           </motion.section>
         );
 
+      case 'recent-work':
+        return (
+          <RecentUgcSection
+            key="recent-work"
+            config={config}
+            onRequestUgc={() =>
+              setContactModalState({
+                open: true,
+                subject: 'AI UGC Video Production',
+              })
+            }
+            onUpdateRecentWork={async (nextRecentWork) => {
+              const nextConfig: SiteConfig = {
+                ...config,
+                recentWork: nextRecentWork,
+              };
+              setConfig(nextConfig);
+              await persistConfigToServer(nextConfig);
+            }}
+          />
+        );
+
       case 'testimonials-contact':
         return (
           <motion.section
@@ -1462,10 +1600,10 @@ export default function App() {
             transition={{ duration: 0.55, ease: SECTION_EASE }}
             className="py-16 lg:py-24"
           >
-            <div className="max-w-7xl mx-auto px-6">
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+            <div className="max-w-7xl 2xl:max-w-[1520px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-12">
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-8 lg:gap-10 2xl:gap-14 items-center">
                 {/* Left: Testimonials Carousel */}
-                <div className="lg:col-span-4 space-y-5">
+                <div className="md:col-span-6 lg:col-span-4 space-y-5">
                   <div className="space-y-2">
                     <div className="flex flex-wrap items-center gap-3">
                       <div className="flex items-center gap-2.5 text-xs sm:text-sm font-medium text-slate-300">
@@ -1604,7 +1742,7 @@ export default function App() {
                 </div>
 
                 {/* Center: Aesthetic Motion-Enabled Human & Robotic Handshake */}
-                <div className="lg:col-span-4 flex items-center justify-center">
+                <div className="md:col-span-6 lg:col-span-4 flex items-center justify-center">
                   <HandshakeGraphic
                     primaryBlue={config.theme.primaryBlue}
                     primaryPurple={config.theme.primaryPurple}
@@ -1614,7 +1752,7 @@ export default function App() {
                 </div>
 
                 {/* Right: Let's Work Together Contact Section */}
-                <div id="contact" className="lg:col-span-4 space-y-5">
+                <div id="contact" className="md:col-span-12 lg:col-span-4 space-y-5">
                   <div className="space-y-2">
                     <div className="flex flex-wrap items-center gap-3">
                       <div className="flex items-center gap-2.5 text-xs sm:text-sm font-medium text-slate-300">
@@ -1790,8 +1928,8 @@ export default function App() {
         />
 
         {/* TOP NAVIGATION BAR — Strictly adheres to 3-Zone Top Bar Contract */}
-        <header className="sticky top-0 z-40 bg-[#050311]/90 border-b border-white/[0.07]">
-          <div className="max-w-7xl mx-auto px-6 h-20 flex items-center justify-between gap-8">
+        <header className="sticky top-0 z-40 bg-[#050311]/92 border-b border-white/[0.08]">
+          <div className="max-w-7xl 2xl:max-w-[1520px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-12 h-20 flex items-center justify-between gap-6 lg:gap-8">
             {/* Zone 1: Single-line Brand Wordmark */}
             <a
               href="#top"
@@ -1921,7 +2059,7 @@ export default function App() {
           transition={{ duration: 0.5, ease: SECTION_EASE }}
           className="relative z-10 border-t border-white/10 bg-[#04020d]"
         >
-          <div className="max-w-7xl mx-auto px-6 py-8">
+          <div className="max-w-7xl 2xl:max-w-[1520px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-12 py-8">
             <div className="flex flex-col md:flex-row items-center justify-between gap-6">
               {/* Brand Lockup */}
               <div className="flex items-center gap-3">
@@ -2079,65 +2217,69 @@ export default function App() {
         />
 
         {/* FLOATING AI VISITOR CHATBOT */}
-        <VisitorChatbot
-          config={config}
-          hasBottomRightControls={false}
-          onOpenContact={(subject) =>
-            setContactModalState({ open: true, subject: subject || '' })
-          }
-        />
+        <Suspense fallback={null}>
+          <VisitorChatbot
+            config={config}
+            hasBottomRightControls={false}
+            onOpenContact={(subject) =>
+              setContactModalState({ open: true, subject: subject || '' })
+            }
+          />
+        </Suspense>
 
         {/* INTERACTIVE MODALS */}
-        {introOpen && (
-          <IntroModal
-            config={config}
-            onClose={() => setIntroOpen(false)}
-            onBookCall={() => setContactModalState({ open: true, subject: '' })}
-          />
-        )}
+        <Suspense fallback={null}>
+          {introOpen && (
+            <IntroModal
+              config={config}
+              onClose={() => setIntroOpen(false)}
+              onBookCall={() => setContactModalState({ open: true, subject: '' })}
+            />
+          )}
 
-        {selectedService && (
-          <ServiceDetailModal
-            service={
-              config.services.items.find((s) => s.id === selectedService.id) ??
-              selectedService
-            }
-            onClose={() => setSelectedService(null)}
-            onInquire={(srvTitle) =>
-              setContactModalState({ open: true, subject: srvTitle })
-            }
-          />
-        )}
+          {selectedService && (
+            <ServiceDetailModal
+              service={
+                config.services.items.find((s) => s.id === selectedService.id) ??
+                selectedService
+              }
+              onClose={() => setSelectedService(null)}
+              onInquire={(srvTitle) =>
+                setContactModalState({ open: true, subject: srvTitle })
+              }
+            />
+          )}
 
-        {portfolioModalState.open && (
-          <PortfolioModal
-            projects={config.portfolio.projects}
-            initialProjectId={portfolioModalState.projectId}
-            monogram={config.brand.monogram}
-            onClose={() =>
-              setPortfolioModalState({ open: false, projectId: null })
-            }
-            onInquire={(projTitle) =>
-              setContactModalState({ open: true, subject: projTitle })
-            }
-          />
-        )}
+          {portfolioModalState.open && (
+            <PortfolioModal
+              projects={config.portfolio.projects}
+              initialProjectId={portfolioModalState.projectId}
+              monogram={config.brand.monogram}
+              onClose={() =>
+                setPortfolioModalState({ open: false, projectId: null })
+              }
+              onInquire={(projTitle) =>
+                setContactModalState({ open: true, subject: projTitle })
+              }
+            />
+          )}
 
-        {aboutModalOpen && (
-          <AboutModal
-            config={config}
-            onClose={() => setAboutModalOpen(false)}
-            onContact={() => setContactModalState({ open: true, subject: '' })}
-          />
-        )}
+          {aboutModalOpen && (
+            <AboutModal
+              config={config}
+              onClose={() => setAboutModalOpen(false)}
+              onContact={() => setContactModalState({ open: true, subject: '' })}
+            />
+          )}
 
-        {contactModalState.open && (
-          <ContactModal
-            config={config}
-            defaultSubject={contactModalState.subject}
-            onClose={() => setContactModalState({ open: false, subject: '' })}
-          />
-        )}
+          {contactModalState.open && (
+            <ContactModal
+              config={config}
+              defaultSubject={contactModalState.subject}
+              onClose={() => setContactModalState({ open: false, subject: '' })}
+            />
+          )}
+        </Suspense>
       </div>
     </MotionConfig>
   );
