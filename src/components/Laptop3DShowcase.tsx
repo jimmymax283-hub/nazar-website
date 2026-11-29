@@ -7,6 +7,7 @@ import {
   createHoloCardTexture,
 } from '../utils/proceduralTextures';
 import { getOptimalPixelRatio, isSoftwareWebGL } from '../utils/webglDetect';
+import { Laptop3DShowcaseSkeleton } from './LoadingSkeletons';
 import { NJEmblem } from './NJEmblem';
 
 interface Laptop3DShowcaseProps {
@@ -30,6 +31,7 @@ export const Laptop3DShowcase: React.FC<Laptop3DShowcaseProps> = ({
 }) => {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const [webglFailed, setWebglFailed] = useState(false);
+  const [isSceneReady, setIsSceneReady] = useState(false);
   const configRef = useRef({
     monogram,
     primaryBlue,
@@ -62,6 +64,7 @@ export const Laptop3DShowcase: React.FC<Laptop3DShowcaseProps> = ({
   useEffect(() => {
     const mount = mountRef.current;
     if (!mount) return;
+    let notifiedReady = false;
 
     const isSoftwareGl = isSoftwareWebGL();
 
@@ -525,6 +528,10 @@ export const Laptop3DShowcase: React.FC<Laptop3DShowcaseProps> = ({
       ring2.rotation.z = elapsed * 0.55 * speed;
 
       renderer.render(scene, camera);
+      if (!notifiedReady) {
+        notifiedReady = true;
+        setIsSceneReady(true);
+      }
       if (isSoftwareGl) afterDraw(tick);
       else frameId = requestAnimationFrame(tick);
     }
@@ -596,9 +603,16 @@ export const Laptop3DShowcase: React.FC<Laptop3DShowcaseProps> = ({
 
   return (
     <div className="relative w-full h-[300px] sm:h-[360px] lg:h-[400px] 2xl:h-[440px] select-none cursor-grab active:cursor-grabbing touch-pan-y">
+      {!isSceneReady && (
+        <div className="absolute inset-0 z-10 pointer-events-none transition-opacity duration-500">
+          <Laptop3DShowcaseSkeleton monogram={monogram} />
+        </div>
+      )}
       <div
         ref={mountRef}
-        className="w-full h-full touch-pan-y"
+        className={`w-full h-full touch-pan-y transition-opacity duration-500 ${
+          isSceneReady ? 'opacity-100' : 'opacity-0'
+        }`}
         aria-label="Interactive 3D Laptop Showcase"
       />
     </div>

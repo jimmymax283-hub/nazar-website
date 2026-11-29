@@ -294,7 +294,7 @@ export const FrontPortraitSection: React.FC<FrontPortraitSectionProps> = ({
                   <div className="hidden sm:flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-[#07051a]/80 border border-white/15">
                     <NJEmblem monogram={config.brand.monogram} size={22} />
                     <span className="text-[11px] font-medium text-slate-200">
-                      Scroll 3D View
+                      3D View
                     </span>
                   </div>
                 </div>
@@ -418,9 +418,9 @@ export const FrontPortraitSection: React.FC<FrontPortraitSectionProps> = ({
 
               <a
                 href="#hero-brand"
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-white/[0.04] hover:bg-white/[0.1] border border-white/15 text-xs sm:text-sm font-medium text-slate-200 hover:text-white transition-colors whitespace-nowrap shrink-0"
+                className="btn-font inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-white/[0.04] hover:bg-white/[0.1] border border-white/15 text-xs sm:text-sm font-medium text-slate-200 hover:text-white transition-colors whitespace-nowrap shrink-0"
               >
-                <span>Explore 3D {config.brand.monogram} Brand</span>
+                <span>See 3D {config.brand.monogram} Logo</span>
                 <ArrowDown className="w-3.5 h-3.5 text-violet-300" />
               </a>
             </div>

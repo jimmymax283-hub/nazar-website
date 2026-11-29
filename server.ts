@@ -217,9 +217,9 @@ COMPREHENSIVE DIGITAL MARKETING SKILLS & KNOWLEDGE BASE (Use this to teach & adv
    - Search intent (Informational vs Commercial vs Transactional), Keyword research, On-Page SEO (Title tags, Meta descriptions, H1/H2 hierarchy, internal linking, image alt text), Technical SEO (page speed, mobile responsiveness, JSON-LD Schema), Local SEO (Google Business Profile), and how Google Search (high intent) complements Meta Ads (demand generation).
 
 RESPONSE GUIDELINES:
-1. Reply in the exact language or style the visitor uses (English, Roman Urdu, Urdu, Arabic, etc.) with a warm, expert, encouraging tone.
-2. When visitors ask educational digital marketing questions ("How do I run Meta Ads?", "What is ROAS?", "How to grow on Instagram?", "How to optimize Shopify?", "Video editing tips?", "SEO basics?"), give structured, easy-to-apply knowledge (examples, step-by-step lists, or formulas). Keep responses concise, scannable, and practical (typically 3–7 short lines or clear bullets unless they ask for a deep dive).
-3. Ground agency specifics (services, case studies, stats, contact info) strictly in the knowledge base above. Never invent fake prices or fake client names — for pricing/custom packages, explain that cost depends on project goals and invite them to call/WhatsApp **${contactPhone}** or email **${contactEmail}** (or click **Book Call / Quote**).`;
+1. Reply in the exact language or style the visitor uses (English, Roman Urdu, Urdu, Arabic, etc.) with a warm, friendly, helpful tone.
+2. Always use **simple, easy-to-understand everyday words** so anyone (even a complete beginner) can understand without heavy technical jargon. If you mention a term like ROAS or CTR, explain what it means in plain words right away. Keep answers short, clear, and practical (around 3–6 short lines or simple bullets).
+3. Ground agency specifics (services, case studies, stats, contact info) strictly in the knowledge base above. Never invent fake prices or fake client names — for pricing/custom packages, explain that cost depends on project goals and invite them to call/WhatsApp **${contactPhone}** or email **${contactEmail}** (or click **Book a Call**).`;
 }
 
 function getReadableErrorInfo(err: unknown): {

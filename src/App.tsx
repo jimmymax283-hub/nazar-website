@@ -35,15 +35,17 @@ import { InteractiveParticleField } from './components/InteractiveParticleField'
 import { NeonCursorEffect } from './components/NeonCursorEffect';
 import { WhatsAppButton } from './components/WhatsAppButton';
 import { ViewportLazyMount } from './components/ViewportLazyMount';
-import { JellyfishOceanBackground } from './components/JellyfishOceanBackground';
 import {
   HandshakeGraphic,
-  PortfolioSceneGraphic,
   ServiceIconGraphic,
 } from './components/VisualGraphics';
 import { Motion3DCard } from './components/Motion3DCard';
 import { InlineEditableText } from './components/InlineEditableText';
-import { RecentUgcSection } from './components/RecentUgcSection';
+import { PortfolioCarouselSection } from './components/PortfolioCarouselSection';
+import {
+  Hero3DLogoSkeleton,
+  Laptop3DShowcaseSkeleton,
+} from './components/LoadingSkeletons';
 
 const Hero3DLogo = lazy(() =>
   import('./components/Hero3DLogo').then((m) => ({ default: m.Hero3DLogo }))
@@ -77,7 +79,8 @@ const ContactModal = lazy(() =>
   import('./components/Modals').then((m) => ({ default: m.ContactModal }))
 );
 
-const STORAGE_KEY = 'nj_agency_site_config_v1';
+const STORAGE_KEY = 'nj_agency_site_config_v2';
+const LEGACY_STORAGE_KEY = 'nj_agency_site_config_v1';
 
 const SECTION_EASE: [number, number, number, number] = [0.16, 1, 0.3, 1];
 const SECTION_VIEWPORT = { once: true, amount: 0.12 } as const;
@@ -125,7 +128,8 @@ function mergeSiteConfig(raw: unknown): SiteConfig {
   const savedSections: SectionLayoutItem[] =
     Array.isArray(parsed.layout?.sections)
       ? parsed.layout.sections.filter(
-          (s: SectionLayoutItem) => s.id !== 'location-map'
+          (s: SectionLayoutItem) =>
+            s.id !== 'location-map' && s.id !== 'recent-work'
         )
       : [];
   const existingIds = new Set(savedSections.map((s: SectionLayoutItem) => s.id));
@@ -134,22 +138,20 @@ function mergeSiteConfig(raw: unknown): SiteConfig {
       (s.id === 'front-portrait' || s.id === 'hero') &&
       !existingIds.has(s.id)
   );
-  const mergedSections =
+  const rawMergedSections =
     savedSections.length > 0
       ? [...frontDefaults, ...savedSections]
       : DEFAULT_SITE_CONFIG.layout.sections;
 
-  if (!mergedSections.some((s) => s.id === 'recent-work')) {
-    const portfolioIdx = mergedSections.findIndex((s) => s.id === 'portfolio');
-    const recentWorkEntry: SectionLayoutItem = {
-      id: 'recent-work',
-      label: 'Recently Work (AI UGC)',
-      visible: true,
-    };
-    if (portfolioIdx >= 0) {
-      mergedSections.splice(portfolioIdx + 1, 0, recentWorkEntry);
+  const portfolioEntry = rawMergedSections.find((s) => s.id === 'portfolio');
+  const withoutPortfolio = rawMergedSections.filter((s) => s.id !== 'portfolio');
+  const servicesIdx = withoutPortfolio.findIndex((s) => s.id === 'services');
+  const mergedSections = [...withoutPortfolio];
+  if (portfolioEntry) {
+    if (servicesIdx >= 0) {
+      mergedSections.splice(servicesIdx + 1, 0, portfolioEntry);
     } else {
-      mergedSections.push(recentWorkEntry);
+      mergedSections.push(portfolioEntry);
     }
   }
 
@@ -221,11 +223,16 @@ function mergeSiteConfig(raw: unknown): SiteConfig {
     recentWork: {
       ...DEFAULT_SITE_CONFIG.recentWork,
       ...parsed.recentWork,
-      videos:
-        Array.isArray(parsed.recentWork?.videos) &&
-        parsed.recentWork.videos.length > 0
-          ? parsed.recentWork.videos
-          : DEFAULT_SITE_CONFIG.recentWork.videos,
+      videos: (Array.isArray(parsed.recentWork?.videos) &&
+      parsed.recentWork.videos.length > 0
+        ? parsed.recentWork.videos
+        : DEFAULT_SITE_CONFIG.recentWork.videos
+      ).map((v) => ({
+        ...v,
+        videoUrl: v.videoUrl.startsWith('/videos/')
+          ? `.${v.videoUrl}`
+          : v.videoUrl,
+      })),
     },
     testimonials: hasLegacyTestimonials
       ? DEFAULT_SITE_CONFIG.testimonials
@@ -276,6 +283,49 @@ export default function App() {
       if (saved) {
         hasSavedLocalConfigRef.current = true;
         return mergeSiteConfig(JSON.parse(saved));
+      }
+
+      // Carry over uploaded photos/videos from v1 while refreshing text to easy English
+      const legacyRaw = localStorage.getItem(LEGACY_STORAGE_KEY);
+      if (legacyRaw) {
+        const legacy = mergeSiteConfig(JSON.parse(legacyRaw));
+        return {
+          ...DEFAULT_SITE_CONFIG,
+          portrait: {
+            ...DEFAULT_SITE_CONFIG.portrait,
+            imageDataUrl: legacy.portrait.imageDataUrl || DEFAULT_SITE_CONFIG.portrait.imageDataUrl,
+            imageFit: legacy.portrait.imageFit || DEFAULT_SITE_CONFIG.portrait.imageFit,
+          },
+          services: {
+            ...DEFAULT_SITE_CONFIG.services,
+            items: DEFAULT_SITE_CONFIG.services.items.map((defItem) => {
+              const prev = legacy.services.items.find((i) => i.id === defItem.id);
+              return prev?.imageUrl
+                ? { ...defItem, imageUrl: prev.imageUrl, imageFit: prev.imageFit || defItem.imageFit }
+                : defItem;
+            }),
+          },
+          portfolio: {
+            ...DEFAULT_SITE_CONFIG.portfolio,
+            projects: DEFAULT_SITE_CONFIG.portfolio.projects.map((defProj) => {
+              const prev = legacy.portfolio.projects.find((p) => p.id === defProj.id);
+              return prev?.imageUrl
+                ? { ...defProj, imageUrl: prev.imageUrl, imageFit: prev.imageFit || defProj.imageFit }
+                : defProj;
+            }),
+          },
+          recentWork: {
+            ...DEFAULT_SITE_CONFIG.recentWork,
+            videos: DEFAULT_SITE_CONFIG.recentWork.videos.map((defVid, idx) => {
+              const prev =
+                legacy.recentWork.videos.find((v) => v.id === defVid.id) ||
+                legacy.recentWork.videos[idx];
+              return prev?.videoUrl
+                ? { ...defVid, videoUrl: prev.videoUrl, duration: prev.duration || defVid.duration }
+                : defVid;
+            }),
+          },
+        };
       }
     } catch {
       // Fallback to default
@@ -648,7 +698,7 @@ export default function App() {
                     as="p"
                     value={config.hero.subheadline}
                     editMode={editMode}
-                    className="font-display text-lg sm:text-xl font-medium text-slate-200"
+                    className="text-lg sm:text-xl font-medium text-slate-200"
                     onChange={(v) =>
                       setConfig((c) => ({
                         ...c,
@@ -708,11 +758,7 @@ export default function App() {
                   <ViewportLazyMount
                     rootMargin="450px"
                     fallback={
-                      <div className="relative w-full h-[340px] sm:h-[420px] lg:h-[480px] 2xl:h-[540px] flex items-center justify-center">
-                        <div className="relative flex items-center justify-center w-52 h-52 sm:w-64 sm:h-64 rounded-full border border-violet-400/25 bg-[radial-gradient(circle,rgba(139,92,246,0.22),rgba(5,3,17,0.92)_72%)] shadow-[0_0_60px_rgba(99,102,241,0.28)]">
-                          <NJEmblem monogram={config.brand.monogram} size={96} />
-                        </div>
-                      </div>
+                      <Hero3DLogoSkeleton monogram={config.brand.monogram} />
                     }
                   >
                     <Hero3DLogo
@@ -726,7 +772,7 @@ export default function App() {
                     />
                   </ViewportLazyMount>
                   <p className="text-center text-xs text-slate-400 mt-1">
-                    Drag to rotate 3D {config.brand.monogram} emblem
+                    Drag to spin the 3D {config.brand.monogram} logo
                   </p>
                 </motion.div>
               </div>
@@ -1081,9 +1127,9 @@ export default function App() {
                   <ViewportLazyMount
                     rootMargin="450px"
                     fallback={
-                      <div className="w-full h-[300px] sm:h-[360px] lg:h-[400px] 2xl:h-[440px] rounded-2xl bg-[radial-gradient(circle,rgba(99,102,241,0.16),rgba(5,3,17,0.85)_72%)] border border-white/10 flex items-center justify-center">
-                        <NJEmblem monogram={config.brand.monogram} size={76} />
-                      </div>
+                      <Laptop3DShowcaseSkeleton
+                        monogram={config.brand.monogram}
+                      />
                     }
                   >
                     <Laptop3DShowcase
@@ -1235,348 +1281,16 @@ export default function App() {
 
       case 'portfolio':
         return (
-          <motion.section
+          <PortfolioCarouselSection
             key="portfolio"
-            id="portfolio"
-            initial={{ opacity: 0, y: 24 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={SECTION_VIEWPORT}
-            transition={{ duration: 0.55, ease: SECTION_EASE }}
-            className="relative overflow-hidden py-16 lg:py-20"
-          >
-            <InteractiveParticleField
-              primaryBlue={config.theme.primaryBlue}
-              primaryPurple={config.theme.primaryPurple}
-              glowIntensity={config.theme.glowIntensity}
-              floatIntensity={config.theme.floatIntensity}
-              count={44}
-            />
-            <div className="relative z-10 max-w-7xl 2xl:max-w-[1520px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-12">
-              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-6 mb-10">
-                <div className="space-y-2">
-                  <div className="flex flex-wrap items-center gap-3">
-                    <div className="flex items-center gap-2.5 text-xs sm:text-sm font-medium text-slate-300">
-                      <span className="h-px w-6 bg-violet-400/60" />
-                      <InlineEditableText
-                        value={config.portfolio.kicker}
-                        editMode={editMode}
-                        onChange={(v) =>
-                          setConfig((c) => ({
-                            ...c,
-                            portfolio: { ...c.portfolio, kicker: v },
-                          }))
-                        }
-                      />
-                    </div>
-                    <EditBadge section="portfolio" label="Portfolio" />
-                    {editMode && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setConfig((c) => ({
-                            ...c,
-                            portfolio: {
-                              ...c.portfolio,
-                              projects: [
-                                ...c.portfolio.projects,
-                                {
-                                  id: `proj-${Date.now()}`,
-                                  title: 'New Growth Case Study',
-                                  category: 'Performance Marketing',
-                                  visualType: 'growth-bars',
-                                  imageFit: 'contain',
-                                  metric: '+180% Revenue Growth',
-                                  client: 'Client Brand',
-                                  summary: 'Full-funnel digital transformation.',
-                                  strategy: 'Paid social + landing page testing.',
-                                  outcome: 'Scaled monthly revenue profitably.',
-                                  tags: ['Meta Ads', 'Strategy'],
-                                },
-                              ],
-                            },
-                          }))
-                        }
-                        className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-white/[0.08] hover:bg-violet-600/80 text-xs font-semibold text-white border border-white/15 transition-colors"
-                      >
-                        <Plus className="w-3.5 h-3.5" />
-                        Add Project
-                      </button>
-                    )}
-                  </div>
-                  <h2 className="font-display text-3xl sm:text-4xl font-bold text-white text-balance">
-                    <InlineEditableText
-                      value={config.portfolio.headingPrefix}
-                      editMode={editMode}
-                      onChange={(v) =>
-                        setConfig((c) => ({
-                          ...c,
-                          portfolio: { ...c.portfolio, headingPrefix: v },
-                        }))
-                      }
-                    />{' '}
-                    <InlineEditableText
-                      value={config.portfolio.headingHighlight}
-                      editMode={editMode}
-                      className="neon-gradient-text"
-                      onChange={(v) =>
-                        setConfig((c) => ({
-                          ...c,
-                          portfolio: { ...c.portfolio, headingHighlight: v },
-                        }))
-                      }
-                    />
-                  </h2>
-                  <InlineEditableText
-                    as="p"
-                    value={config.portfolio.subtitle}
-                    editMode={editMode}
-                    className="text-sm sm:text-base text-slate-300/90"
-                    onChange={(v) =>
-                      setConfig((c) => ({
-                        ...c,
-                        portfolio: { ...c.portfolio, subtitle: v },
-                      }))
-                    }
-                  />
-                </div>
-
-                {editMode ? (
-                  <div className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-white/[0.04] border border-white/15 text-xs sm:text-sm font-medium text-white whitespace-nowrap shrink-0 self-start sm:self-auto">
-                    <InlineEditableText
-                      value={config.portfolio.ctaText}
-                      editMode={editMode}
-                      onChange={(v) =>
-                        setConfig((c) => ({
-                          ...c,
-                          portfolio: { ...c.portfolio, ctaText: v },
-                        }))
-                      }
-                    />
-                    <ArrowRight className="w-4 h-4" />
-                  </div>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setPortfolioModalState({ open: true, projectId: null })
-                    }
-                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-white/[0.04] hover:bg-white/[0.1] border border-white/15 text-xs sm:text-sm font-medium text-white transition-colors whitespace-nowrap shrink-0 self-start sm:self-auto"
-                  >
-                    <span>{config.portfolio.ctaText}</span>
-                    <ArrowRight className="w-4 h-4" />
-                  </button>
-                )}
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 2xl:gap-6 items-start">
-                {config.portfolio.projects.map((project, idx) => (
-                  <Motion3DCard
-                    key={project.id}
-                    delay={idx * 0.06}
-                    enabled={config.theme.cardTilt3D}
-                    onClick={() =>
-                      setPortfolioModalState({ open: true, projectId: project.id })
-                    }
-                    className="glass-service-card group rounded-2xl overflow-hidden text-left flex flex-col focus-visible:outline-2 focus-visible:outline-violet-400"
-                  >
-                    {project.imageUrl ? (
-                      <div
-                        className={`w-full border-b border-white/10 bg-[#080417]/85 overflow-hidden ${
-                          project.imageFit === 'cover' ? 'h-44' : ''
-                        }`}
-                      >
-                        <img
-                          src={project.imageUrl}
-                          alt={project.title}
-                          loading="lazy"
-                          decoding="async"
-                          referrerPolicy="no-referrer"
-                          className={
-                            project.imageFit === 'cover'
-                              ? 'w-full h-full object-cover transition-transform duration-200 group-hover:scale-[1.02]'
-                              : 'w-full h-auto max-h-72 object-contain block mx-auto transition-transform duration-200 group-hover:scale-[1.02]'
-                          }
-                        />
-                      </div>
-                    ) : (
-                      <div className="h-44 w-full border-b border-white/10">
-                        <PortfolioSceneGraphic
-                          visualType={project.visualType}
-                          monogram={config.brand.monogram}
-                        />
-                      </div>
-                    )}
-
-                    {editMode && (
-                      <div
-                        className="w-full px-3 pt-3 flex flex-wrap items-center gap-1.5"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            uploadingProjectIdRef.current = project.id;
-                            portfolioPhotoInputRef.current?.click();
-                          }}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-violet-600/90 hover:bg-violet-500 text-[11px] font-semibold text-white border border-violet-300/30 transition-colors"
-                        >
-                          <Upload className="w-3 h-3" />
-                          {project.imageUrl ? 'Change Image' : 'Upload Image'}
-                        </button>
-                        {project.imageUrl && (
-                          <>
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setConfig((c) => ({
-                                  ...c,
-                                  portfolio: {
-                                    ...c.portfolio,
-                                    projects: c.portfolio.projects.map((p) =>
-                                      p.id === project.id
-                                        ? {
-                                            ...p,
-                                            imageFit:
-                                              p.imageFit === 'cover'
-                                                ? 'contain'
-                                                : 'cover',
-                                          }
-                                        : p
-                                    ),
-                                  },
-                                }));
-                              }}
-                              className="px-2 py-1 rounded-md bg-white/[0.08] hover:bg-white/15 text-[10px] font-medium text-slate-200 border border-white/15 transition-colors"
-                              title="Toggle full image vs cropped fill"
-                            >
-                              {project.imageFit === 'cover'
-                                ? 'Fit: Crop'
-                                : 'Fit: Full'}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setConfig((c) => ({
-                                  ...c,
-                                  portfolio: {
-                                    ...c.portfolio,
-                                    projects: c.portfolio.projects.map((p) =>
-                                      p.id === project.id
-                                        ? { ...p, imageUrl: undefined }
-                                        : p
-                                    ),
-                                  },
-                                }));
-                              }}
-                              className="px-2 py-1 rounded-md bg-white/[0.06] hover:bg-rose-500/25 text-[10px] font-medium text-slate-300 hover:text-rose-200 border border-white/10 transition-colors"
-                              title="Switch back to 3D visual"
-                            >
-                              3D Visual
-                            </button>
-                          </>
-                        )}
-                        {config.portfolio.projects.length > 1 && (
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setConfig((c) => ({
-                                ...c,
-                                portfolio: {
-                                  ...c.portfolio,
-                                  projects: c.portfolio.projects.filter(
-                                    (p) => p.id !== project.id
-                                  ),
-                                },
-                              }));
-                            }}
-                            className="p-1 rounded-md bg-white/[0.06] hover:bg-rose-500/25 text-slate-300 hover:text-rose-300 border border-white/10 transition-colors ml-auto"
-                            aria-label={`Delete ${project.title}`}
-                          >
-                            <Trash2 className="w-3 h-3" />
-                          </button>
-                        )}
-                      </div>
-                    )}
-
-                    <div className="p-4 flex items-center justify-between gap-3 w-full">
-                      <div
-                        className="min-w-0 flex-1"
-                        onClick={(e) => {
-                          if (editMode) e.stopPropagation();
-                        }}
-                      >
-                        <h3 className="font-display text-sm sm:text-base font-semibold text-white truncate group-hover:text-violet-300 transition-colors">
-                          <InlineEditableText
-                            value={project.title}
-                            editMode={editMode}
-                            onChange={(v) =>
-                              setConfig((c) => ({
-                                ...c,
-                                portfolio: {
-                                  ...c.portfolio,
-                                  projects: c.portfolio.projects.map((p) =>
-                                    p.id === project.id ? { ...p, title: v } : p
-                                  ),
-                                },
-                              }))
-                            }
-                          />
-                        </h3>
-                        <div className="text-xs text-slate-400 truncate mt-0.5">
-                          <InlineEditableText
-                            as="p"
-                            value={project.metric}
-                            editMode={editMode}
-                            onChange={(v) =>
-                              setConfig((c) => ({
-                                ...c,
-                                portfolio: {
-                                  ...c.portfolio,
-                                  projects: c.portfolio.projects.map((p) =>
-                                    p.id === project.id ? { ...p, metric: v } : p
-                                  ),
-                                },
-                              }))
-                            }
-                          />
-                        </div>
-                        {editMode && (
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              openEditorSection('portfolio');
-                            }}
-                            className="mt-1.5 text-[11px] font-medium text-violet-300 hover:text-white underline underline-offset-2"
-                          >
-                            Edit details
-                          </button>
-                        )}
-                      </div>
-                      <span className="w-8 h-8 rounded-full bg-white/[0.06] border border-white/15 group-hover:bg-violet-600 group-hover:border-violet-400 flex items-center justify-center shrink-0 transition-colors">
-                        <ArrowRight className="w-4 h-4 text-slate-200 group-hover:text-white" />
-                      </span>
-                    </div>
-                  </Motion3DCard>
-                ))}
-              </div>
-            </div>
-          </motion.section>
-        );
-
-      case 'recent-work':
-        return (
-          <RecentUgcSection
-            key="recent-work"
             config={config}
+            onOpenProjectModal={(projectId) =>
+              setPortfolioModalState({ open: true, projectId })
+            }
             onRequestUgc={() =>
               setContactModalState({
                 open: true,
-                subject: 'AI UGC Video Production',
+                subject: 'Short Video Production',
               })
             }
             onUpdateRecentWork={async (nextRecentWork) => {
@@ -1589,6 +1303,9 @@ export default function App() {
             }}
           />
         );
+
+      case 'recent-work':
+        return null;
 
       case 'testimonials-contact':
         return (
@@ -1872,13 +1589,15 @@ export default function App() {
     <MotionConfig reducedMotion="user">
       <div
         id="top"
-        className="relative min-h-screen bg-[#04020b] text-slate-100 overflow-x-clip"
+        className="relative min-h-screen bg-[#050311] text-slate-100 overflow-x-clip"
       >
-        {/* Underwater Bioluminescent Jellyfish Video + 3D Ocean Motion & Water Ripple Background */}
-        <JellyfishOceanBackground
-          primaryBlue={config.theme.primaryBlue}
-          primaryPurple={config.theme.primaryPurple}
-          glowIntensity={config.theme.glowIntensity}
+        {/* Clean Static Obsidian Neon Backdrop (zero video/GPU load, fast on all devices) */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 z-0"
+          style={{
+            background: `radial-gradient(circle at 18% 12%, ${config.theme.primaryBlue}1c 0%, transparent 45%), radial-gradient(circle at 82% 22%, ${config.theme.primaryPurple}20 0%, transparent 48%), radial-gradient(circle at 50% 88%, ${config.theme.primaryPurple}14 0%, transparent 52%), #050311`,
+          }}
         />
 
         {/* Hidden Global Photo Uploader Inputs */}
@@ -1943,7 +1662,7 @@ export default function App() {
                 href="#testimonials"
                 className="hover:text-white transition-colors whitespace-nowrap shrink-0 py-1 border-b-2 border-transparent hover:border-violet-400"
               >
-                Testimonials
+                Reviews
               </a>
               <a
                 href="#contact"
@@ -1987,7 +1706,7 @@ export default function App() {
                 { label: 'Services', href: '#services' },
                 { label: 'Portfolio', href: '#portfolio' },
                 { label: 'About', href: '#about' },
-                { label: 'Testimonials', href: '#testimonials' },
+                { label: 'Reviews', href: '#testimonials' },
                 { label: 'Contact', href: '#contact' },
               ].map((link) => (
                 <a
@@ -2076,7 +1795,10 @@ export default function App() {
               </div>
 
               {/* Footer Nav + Scroll to Top */}
-              <div className="flex flex-wrap items-center justify-center gap-5 text-xs font-medium text-slate-300">
+              <nav
+                aria-label="Footer Navigation"
+                className="flex flex-wrap items-center justify-center gap-5 text-xs font-medium text-slate-300"
+              >
                 <a href="#top" className="hover:text-white transition-colors">
                   Home
                 </a>
@@ -2109,7 +1831,7 @@ export default function App() {
                 >
                   <ArrowUp className="w-4 h-4" />
                 </button>
-              </div>
+              </nav>
             </div>
 
             <div className="mt-6 pt-5 border-t border-white/[0.07] flex flex-col sm:flex-row items-center justify-between gap-4 text-xs">
@@ -2230,6 +1952,7 @@ export default function App() {
           {portfolioModalState.open && (
             <PortfolioModal
               projects={config.portfolio.projects}
+              ugcVideos={config.recentWork.videos}
               initialProjectId={portfolioModalState.projectId}
               monogram={config.brand.monogram}
               onClose={() =>

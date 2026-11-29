@@ -69,7 +69,7 @@ function drawEmblemMark(
   letterWhite.addColorStop(0, '#ffffff');
   letterWhite.addColorStop(1, '#cbd5e1');
   ctx.fillStyle = letterWhite;
-  ctx.font = '800 220px Outfit, sans-serif';
+  ctx.font = '800 220px "Space Grotesk", sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(firstChar, -75, 16);
@@ -78,7 +78,7 @@ function drawEmblemMark(
   ctx.shadowColor = primaryPurple;
   ctx.shadowBlur = 36;
   ctx.fillStyle = arcGrad;
-  ctx.font = 'italic 800 240px Outfit, sans-serif';
+  ctx.font = 'italic 800 240px "Space Grotesk", sans-serif';
   ctx.fillText(secondChar, 78, 22);
 
   // Diagonal dynamic swoosh cut
@@ -246,7 +246,7 @@ export function createHoloCardTexture(
     ctx.shadowColor = primaryPurple;
     ctx.shadowBlur = 16;
     ctx.fillStyle = '#ffffff';
-    ctx.font = '700 54px Outfit, sans-serif';
+    ctx.font = '700 54px "Space Grotesk", sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     const words = label.split(' ');
@@ -427,12 +427,12 @@ export function createPortraitTexture(
     ctx.strokeRect(5, 5, w - 10, h - 10);
 
     ctx.fillStyle = '#ffffff';
-    ctx.font = '700 44px Outfit, sans-serif';
+    ctx.font = '700 44px "Space Grotesk", sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText(name || 'Nazar Jalalzai', w / 2, h - 96);
 
     ctx.fillStyle = '#c4b5fd';
-    ctx.font = '500 24px "Plus Jakarta Sans", sans-serif';
+    ctx.font = '500 24px "Inter", sans-serif';
     ctx.fillText(badgeText || 'Founder & Digital Marketer', w / 2, h - 48);
   };
 

@@ -11,7 +11,7 @@
   }
 
   html {
-    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
     background-color: #050311;
     color: #f8fafc;
     scroll-behavior: smooth;
@@ -19,6 +19,17 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
+  }
+
+  body,
+  p,
+  li,
+  nav,
+  nav a,
+  input,
+  textarea,
+  select {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
   }
 
   img, video {
@@ -29,8 +40,21 @@
     touch-action: manipulation;
   }
 
-  h1, h2, h3, h4, .font-display {
-    font-family: 'Outfit', -apple-system, BlinkMacSystemFont, sans-serif;
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6,
+  .font-display,
+  button,
+  .btn-font,
+  .neon-cta-btn {
+    font-family: 'Space Grotesk', -apple-system, BlinkMacSystemFont, sans-serif;
+  }
+
+  h1 {
+    font-weight: 700;
   }
 }
 
@@ -89,6 +113,36 @@
   transform: translateY(0);
 }
 
+@keyframes skeleton-shimmer-sweep {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+.skeleton-shimmer {
+  position: relative;
+  overflow: hidden;
+  background-color: rgba(18, 13, 42, 0.72);
+}
+
+.skeleton-shimmer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(139, 92, 246, 0.11) 42%,
+    rgba(96, 165, 250, 0.14) 55%,
+    transparent 100%
+  );
+  animation: skeleton-shimmer-sweep 1.85s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
@@ -96,6 +150,9 @@
   .glass-service-card,
   .neon-cta-btn {
     transition: none;
+  }
+  .skeleton-shimmer::after {
+    animation: none;
   }
 }
 

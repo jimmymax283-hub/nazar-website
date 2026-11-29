@@ -6,6 +6,7 @@ import {
   createEmblemTexture,
 } from '../utils/proceduralTextures';
 import { getOptimalPixelRatio, isSoftwareWebGL } from '../utils/webglDetect';
+import { Hero3DLogoSkeleton } from './LoadingSkeletons';
 import { NJEmblem } from './NJEmblem';
 
 interface Hero3DLogoProps {
@@ -31,6 +32,7 @@ export const Hero3DLogo: React.FC<Hero3DLogoProps> = ({
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [webglFailed, setWebglFailed] = useState(false);
+  const [isSceneReady, setIsSceneReady] = useState(false);
   const configRef = useRef({
     monogram,
     primaryBlue,
@@ -66,6 +68,7 @@ export const Hero3DLogo: React.FC<Hero3DLogoProps> = ({
   useEffect(() => {
     const mount = containerRef.current;
     if (!mount) return;
+    let notifiedReady = false;
 
     const isSoftwareGl = isSoftwareWebGL();
 
@@ -558,6 +561,10 @@ export const Hero3DLogo: React.FC<Hero3DLogoProps> = ({
       purplePoint.position.x = 2.8 + Math.cos(elapsed * 0.8) * 0.6;
 
       renderer.render(scene, camera);
+      if (!notifiedReady) {
+        notifiedReady = true;
+        setIsSceneReady(true);
+      }
       if (isSoftwareGl) afterDraw(tick);
       else frameId = requestAnimationFrame(tick);
     }
@@ -621,9 +628,16 @@ export const Hero3DLogo: React.FC<Hero3DLogoProps> = ({
 
   return (
     <div className="relative w-full h-[340px] sm:h-[420px] lg:h-[480px] 2xl:h-[540px] select-none cursor-grab active:cursor-grabbing touch-pan-y">
+      {!isSceneReady && (
+        <div className="absolute inset-0 z-10 pointer-events-none transition-opacity duration-500">
+          <Hero3DLogoSkeleton monogram={monogram} />
+        </div>
+      )}
       <div
         ref={containerRef}
-        className="w-full h-full touch-pan-y"
+        className={`w-full h-full touch-pan-y transition-opacity duration-500 ${
+          isSceneReady ? 'opacity-100' : 'opacity-0'
+        }`}
         aria-label="Interactive 3D rotating NJ brand emblem"
       />
     </div>

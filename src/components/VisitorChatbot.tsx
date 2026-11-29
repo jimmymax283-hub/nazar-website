@@ -26,10 +26,10 @@ interface VisitorChatbotProps {
 
 const STARTER_QUESTIONS = [
   'What services do you offer?',
-  'Teach me how Meta Ads & ROAS work',
-  'How to boost Shopify store sales?',
-  'Tips for Video Editing & viral Reels',
-  'Explain Full-Funnel Digital Marketing',
+  'How do Facebook & Instagram ads work?',
+  'How can I get more Shopify sales?',
+  'Tips for better Reels & video edits',
+  'How does online marketing help my business?',
   'How do I contact (+92 3098059749)?',
 ];
 
@@ -143,37 +143,37 @@ function buildStaticKnowledgeReply(query: string, config: SiteConfig): string {
   const q = query.toLowerCase();
 
   if (q.includes('meta') || q.includes('roas') || q.includes('facebook') || q.includes('instagram ad') || q.includes('cpa')) {
-    return `### How Meta Ads & ROAS Work\nMeta Ads use **CBO / Advantage+** and **Pixel + Conversions API (CAPI)** tracking across a 3-stage funnel:\n- **TOFU (Cold):** Hook viewers in the first 3 seconds with UGC, demos, or bold creative angles.\n- **MOFU (Warm):** Retarget video viewers and social engagers with proof, reviews, and case studies.\n- **BOFU (Hot):** Convert Add-to-Cart and site visitors with strong offers.\n- **ROAS Formula:** \`Revenue ÷ Ad Spend\` (e.g. $4,200 revenue on $1,000 spend = **4.2x ROAS**).\n\nWant ${config.brand.name} to manage your Meta Ads? Call/WhatsApp **${config.contact.phone}** or email **${config.contact.email}**.`;
+    return `### How Facebook & Instagram Ads Work\nGood ads take people through 3 simple steps:\n- **Step 1 (Get Attention):** Use a clear photo or 3-second video hook so people stop scrolling.\n- **Step 2 (Build Trust):** Show reviews and product demos to people who watched your video.\n- **Step 3 (Get Orders):** Show your main offer with a clear **Shop Now** or **Send Message** button.\n- **ROAS (Ad Return):** Money earned divided by money spent on ads (for example, $4,200 in sales from $1,000 in ads = **4.2x return**).\n\nWant ${config.brand.name} to run your ads? Call/WhatsApp **${config.contact.phone}** or email **${config.contact.email}**.`;
   }
 
   if (q.includes('shopify') || q.includes('store') || q.includes('ecommerce') || q.includes('e-commerce') || q.includes('sales')) {
-    return `### How to Boost Shopify Store Sales\n- **High-Converting Product Pages:** Use crisp full-frame visuals, clear benefit bullets, verified reviews, and a sticky Add-to-Cart button.\n- **Raise AOV (Average Order Value):** Add product bundles, quantity breaks, free-shipping progress bars, and in-cart upsells.\n- **Recover Lost Checkouts:** Simplify mobile checkout and run automated WhatsApp/email abandoned cart reminders.\n\nWe build high-converting Shopify funnels—message **${config.contact.phone}** or click **Book Call / Quote** below.`;
+    return `### How to Get More Shopify Store Sales\n- **Clear Product Pages:** Use bright photos, simple bullet points, customer reviews, and a clear **Add to Cart** button.\n- **Bigger Orders:** Offer bundle deals or free shipping above a set order amount.\n- **Easy Checkout:** Keep phone checkout fast and send friendly WhatsApp or email reminders to people who leave items in their cart.\n\nWe build clean Shopify stores—message **${config.contact.phone}** or click **Book a Call** below.`;
   }
 
   if (q.includes('video') || q.includes('edit') || q.includes('reel') || q.includes('tiktok') || q.includes('short')) {
-    return `### Video Editing Tips for Viral Reels & Ads\n- **0–3s Hook:** Start with visual movement + a bold on-screen headline addressing a clear pain point.\n- **Fast Retention Pacing:** Cut dead air every 1.5–3 seconds with zoom punch-ins and B-roll overlays.\n- **Captions & Audio:** Add high-contrast animated captions (many watch muted) plus clean SFX and background music.\n- **A/B Testing:** Keep one strong body and test **3–5 different opening hooks**.\n\nExplore our **Video Editing** service or contact **${config.contact.phone}** for custom edits.`;
+    return `### Simple Tips for Better Reels & Videos\n- **First 3 Seconds:** Start with movement and a big, easy-to-read title on screen.\n- **Keep It Moving:** Cut out slow pauses every 1.5 to 3 seconds so viewers keep watching.\n- **Clear Captions & Sound:** Add bold captions (many people watch without sound) and clean background music.\n- **Test Openings:** Keep one main video and try **3 to 5 different openings** to see what works best.\n\nWant us to edit your videos? Message **${config.contact.phone}** anytime.`;
   }
 
-  if (q.includes('funnel') || q.includes('digital marketing') || q.includes('social media') || q.includes('seo')) {
-    return `### Full-Funnel Digital Marketing Blueprint\n- **Top of Funnel (Awareness):** Short-form Reels/TikToks + broad Meta Ads to attract cold prospects.\n- **Middle of Funnel (Trust):** Educational posts, testimonials, and retargeting.\n- **Bottom of Funnel (Conversion):** Optimized landing pages/Shopify checkout + WhatsApp/Email follow-ups.\n- **Tracking:** Monitor **CAC, LTV, CTR, CPA, and Break-Even ROAS** weekly.\n\nWant a custom growth roadmap? Reach **${config.brand.name}** at **${config.contact.phone}** or **${config.contact.email}**.`;
+  if (q.includes('funnel') || q.includes('digital marketing') || q.includes('social media') || q.includes('seo') || q.includes('online marketing')) {
+    return `### How Online Marketing Grows Your Business\n- **Reach New People:** Short Reels, TikToks, and Meta Ads introduce your brand to new buyers.\n- **Build Trust:** Helpful posts and honest client reviews make people feel safe buying from you.\n- **Make Buying Easy:** A clean website or Shopify store with quick WhatsApp support turns visitors into paying customers.\n\nWant a simple plan for your business? Contact **${config.brand.name}** at **${config.contact.phone}** or **${config.contact.email}**.`;
   }
 
   if (q.includes('portfolio') || q.includes('result') || q.includes('work') || q.includes('case')) {
     const items = config.portfolio.projects
       .map((p) => `- **${p.title}** (${p.client}): **${p.metric}** — ${p.outcome}`)
       .join('\n');
-    return `### Featured Results & Case Studies\n${items}\n\nClick any card in the **Portfolio** section for full strategy details, or message **${config.contact.phone}**.`;
+    return `### Our Latest Work & Results\n${items}\n\nClick any card in the **Portfolio** section to read more, or message **${config.contact.phone}**.`;
   }
 
   if (q.includes('contact') || q.includes('phone') || q.includes('number') || q.includes('whatsapp') || q.includes('email') || q.includes('gmail') || q.includes('quote') || q.includes('price') || q.includes('book') || q.includes('call')) {
-    return `### Contact ${config.brand.name}\n- **Phone / WhatsApp:** ${config.contact.phone}\n- **Gmail:** ${config.contact.email}\n- **Location:** ${config.contact.location}\n\nPricing depends on your campaign scope and goals—click **Book Call / Quote** or **WhatsApp Direct** below for a tailored plan!`;
+    return `### Contact ${config.brand.name}\n- **Phone / WhatsApp:** ${config.contact.phone}\n- **Email:** ${config.contact.email}\n- **Location:** ${config.contact.location}\n\nPrices depend on what your business needs—click **Book a Call** or **WhatsApp Direct** below to chat!`;
   }
 
   const servicesList = config.services.items
     .map((s) => `- **${s.title}** (${s.tagline}): ${s.description}`)
     .join('\n');
 
-  return `### Services Offered by ${config.brand.name}\n${servicesList}\n\nYou can also ask me about **Meta Ads & ROAS**, **Shopify CRO**, **Video Editing**, **Full-Funnel Strategy**, or contact us at **${config.contact.phone}** / **${config.contact.email}**.`;
+  return `### Services Offered by ${config.brand.name}\n${servicesList}\n\nAsk me anything about **Meta Ads**, **Shopify stores**, **Video Editing**, **Social Media**, or reach us at **${config.contact.phone}** / **${config.contact.email}**.`;
 }
 
 export const VisitorChatbot: React.FC<VisitorChatbotProps> = ({
@@ -185,7 +185,7 @@ export const VisitorChatbot: React.FC<VisitorChatbotProps> = ({
   const [input, setInput] = useState('');
   const [isStreaming, setIsStreaming] = useState(false);
 
-  const welcomeText = `Hi! Welcome to **${config.brand.name}**. Ask me anything about our **services**, **digital marketing skills** (Meta Ads, ROAS, Shopify, Video Editing, Social Media, SEO, Funnels), or contact us directly at **${config.contact.phone}**.`;
+  const welcomeText = `Hi! Welcome to **${config.brand.name}**. Ask me anything in simple words about our **services**, **Facebook/Instagram ads**, **Shopify stores**, **video editing**, or contact us at **${config.contact.phone}**.`;
 
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
@@ -393,7 +393,7 @@ export const VisitorChatbot: React.FC<VisitorChatbotProps> = ({
                   </span>
                 </div>
                 <p className="text-[11px] text-slate-300/85 truncate">
-                  Digital marketing mentor & agency guide
+                  Simple marketing help &amp; answers
                 </p>
               </div>
             </div>
@@ -471,7 +471,7 @@ export const VisitorChatbot: React.FC<VisitorChatbotProps> = ({
             {!hasUserMessages && (
               <div className="pt-1 space-y-2">
                 <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 px-1">
-                  Popular Questions
+                  Quick Questions
                 </p>
                 <div className="flex flex-wrap gap-1.5">
                   {STARTER_QUESTIONS.map((q) => (
@@ -496,12 +496,12 @@ export const VisitorChatbot: React.FC<VisitorChatbotProps> = ({
               type="button"
               onClick={() => {
                 setIsOpen(false);
-                onOpenContact('Inquiry via AI Assistant');
+                onOpenContact('Message via AI Assistant');
               }}
               className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-violet-600/25 hover:bg-violet-600/45 border border-violet-400/35 text-[11px] font-medium text-violet-100 transition-colors"
             >
               <CalendarCheck2 className="w-3.5 h-3.5 text-violet-300" />
-              Book Call / Quote
+              Book a Call
             </button>
 
             {config.contact.whatsappEnabled && whatsappHref && (
@@ -509,7 +509,7 @@ export const VisitorChatbot: React.FC<VisitorChatbotProps> = ({
                 href={whatsappHref}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/30 text-[11px] font-medium text-emerald-200 transition-colors"
+                className="btn-font inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/30 text-[11px] font-medium text-emerald-200 transition-colors"
               >
                 <MessageCircle className="w-3.5 h-3.5 text-emerald-300" />
                 WhatsApp Direct
@@ -527,7 +527,7 @@ export const VisitorChatbot: React.FC<VisitorChatbotProps> = ({
               type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="Ask digital marketing questions or about our services..."
+              placeholder="Ask a simple marketing question or about our services..."
               disabled={isStreaming}
               maxLength={1000}
               className="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl bg-white/[0.06] border border-white/15 focus:border-violet-400 focus:outline-none text-xs sm:text-sm text-white placeholder:text-slate-400 disabled:opacity-60"
