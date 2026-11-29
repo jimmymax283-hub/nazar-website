@@ -11,8 +11,11 @@ import {
   Loader2,
   Maximize2,
   Pause,
+  Pencil,
   Play,
+  Plus,
   RotateCcw,
+  Trash2,
   Upload,
   Volume2,
   VolumeX,
@@ -232,7 +235,7 @@ const EditVideosModal: React.FC<{
 }> = ({ recentWork, focusVideoId, onSave, onClose }) => {
   const [draft, setDraft] = useState<SiteConfig['recentWork']>(() => ({
     ...recentWork,
-    videos: recentWork.videos.slice(0, 2).map((v) => ({ ...v })),
+    videos: recentWork.videos.map((v) => ({ ...v })),
   }));
   const [uploadingSlotId, setUploadingSlotId] = useState<string | null>(null);
   const [uploadProgress, setUploadProgress] = useState<number>(0);
@@ -373,25 +376,42 @@ const EditVideosModal: React.FC<{
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-display text-sm font-bold text-white">
-                    AI UGC Video 0{idx + 1}
+                    AI UGC Video {String(idx + 1).padStart(2, '0')}
                   </span>
-                  {video.videoUrl && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setDraft((prev) => ({
-                          ...prev,
-                          videos: prev.videos.map((v) =>
-                            v.id === video.id ? { ...v, videoUrl: '' } : v
-                          ),
-                        }))
-                      }
-                      className="inline-flex items-center gap-1 text-[11px] text-slate-300 hover:text-rose-300 transition-colors"
-                    >
-                      <RotateCcw className="w-3 h-3" />
-                      Clear Video
-                    </button>
-                  )}
+                  <div className="flex items-center gap-2">
+                    {video.videoUrl && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setDraft((prev) => ({
+                            ...prev,
+                            videos: prev.videos.map((v) =>
+                              v.id === video.id ? { ...v, videoUrl: '' } : v
+                            ),
+                          }))
+                        }
+                        className="inline-flex items-center gap-1 text-[11px] text-slate-300 hover:text-rose-300 transition-colors"
+                      >
+                        <RotateCcw className="w-3 h-3" />
+                        Clear
+                      </button>
+                    )}
+                    {draft.videos.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setDraft((prev) => ({
+                            ...prev,
+                            videos: prev.videos.filter((v) => v.id !== video.id),
+                          }))
+                        }
+                        className="inline-flex items-center gap-1 text-[11px] text-slate-400 hover:text-rose-300 transition-colors"
+                        aria-label={`Delete ${video.title}`}
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
                 </div>
 
                 <label className="relative overflow-hidden flex items-center justify-center gap-2 w-full px-4 py-2.5 rounded-xl bg-violet-600/85 hover:bg-violet-500 border border-violet-300/30 text-xs font-semibold text-white cursor-pointer transition-colors">
@@ -532,22 +552,49 @@ const EditVideosModal: React.FC<{
           })}
         </div>
 
-        <div className="flex flex-wrap items-center justify-end gap-3 pt-3 border-t border-white/10">
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-white/10">
           <button
             type="button"
-            onClick={onClose}
-            className="px-4 py-2 rounded-full text-xs sm:text-sm font-medium text-slate-300 hover:text-white hover:bg-white/10 transition-colors"
+            onClick={() =>
+              setDraft((prev) => ({
+                ...prev,
+                videos: [
+                  ...prev.videos,
+                  {
+                    id: `ugc-reel-${Date.now()}`,
+                    title: `AI UGC Video ${prev.videos.length + 1}`,
+                    format: 'AI UGC Video',
+                    caption: 'Short product video made to grab attention clearly.',
+                    duration: '0:15',
+                    posterKey: prev.videos.length % 2 === 0 ? 'skincare' : 'tech',
+                    videoUrl: '',
+                  },
+                ],
+              }))
+            }
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white/[0.06] hover:bg-violet-600/35 border border-white/15 text-xs font-semibold text-white transition-colors"
           >
-            Cancel
+            <Plus className="w-3.5 h-3.5" />
+            <span>Add New Video</span>
           </button>
-          <button
-            type="submit"
-            disabled={saving || uploadingSlotId !== null}
-            className="neon-cta-btn inline-flex items-center gap-2 px-6 py-2.5 rounded-full text-xs sm:text-sm font-semibold text-white disabled:opacity-60"
-          >
-            <Check className="w-4 h-4" />
-            <span>{saving ? 'Saving...' : 'Save Videos'}</span>
-          </button>
+
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 rounded-full text-xs sm:text-sm font-medium text-slate-300 hover:text-white hover:bg-white/10 transition-colors"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={saving || uploadingSlotId !== null}
+              className="neon-cta-btn inline-flex items-center gap-2 px-6 py-2.5 rounded-full text-xs sm:text-sm font-semibold text-white disabled:opacity-60"
+            >
+              <Check className="w-4 h-4" />
+              <span>{saving ? 'Saving...' : 'Save Videos'}</span>
+            </button>
+          </div>
         </div>
       </form>
     </div>
@@ -556,8 +603,9 @@ const EditVideosModal: React.FC<{
 
 const ActiveProjectStageMedia: React.FC<{
   imageUrl: string;
+  imageFit?: 'cover' | 'contain';
   title: string;
-}> = ({ imageUrl, title }) => {
+}> = ({ imageUrl, imageFit = 'contain', title }) => {
   return (
     <div className="relative w-full h-full bg-[radial-gradient(circle_at_64%_42%,rgba(124,58,237,0.22),rgba(7,4,22,0.98)_74%)]">
       {/* Crisp uncropped visual positioned cleanly with zero GPU blur lag */}
@@ -566,7 +614,11 @@ const ActiveProjectStageMedia: React.FC<{
         alt={title}
         decoding="async"
         referrerPolicy="no-referrer"
-        className="relative w-full h-full object-contain lg:object-right lg:pr-8 opacity-95"
+        className={
+          imageFit === 'cover'
+            ? 'relative w-full h-full object-cover opacity-90'
+            : 'relative w-full h-full object-contain lg:object-right lg:pr-8 opacity-95'
+        }
       />
     </div>
   );
@@ -740,14 +792,20 @@ const SlideThumbnailCard: React.FC<{
 
 export const PortfolioCarouselSection: React.FC<{
   config: SiteConfig;
+  editMode?: boolean;
   onOpenProjectModal: (projectId: string | null) => void;
+  onOpenPortfolioEditor?: () => void;
+  onUploadProjectImage?: (projectId: string) => void;
   onRequestUgc: () => void;
   onUpdateRecentWork: (
     nextRecentWork: SiteConfig['recentWork']
   ) => Promise<void> | void;
 }> = ({
   config,
+  editMode = false,
   onOpenProjectModal,
+  onOpenPortfolioEditor,
+  onUploadProjectImage,
   onRequestUgc,
   onUpdateRecentWork,
 }) => {
@@ -764,9 +822,8 @@ export const PortfolioCarouselSection: React.FC<{
       })
     );
 
-    const videoSlides: PortfolioSlide[] = config.recentWork.videos
-      .slice(0, 2)
-      .map((video) => ({
+    const videoSlides: PortfolioSlide[] = config.recentWork.videos.map(
+      (video) => ({
         kind: 'ugc-video',
         id: video.id,
         kicker: `AI UGC Video · ${video.duration}`,
@@ -774,7 +831,8 @@ export const PortfolioCarouselSection: React.FC<{
         description: video.caption,
         highlight: 'AI UGC Video Showcase',
         video,
-      }));
+      })
+    );
 
     // Interleave AI UGC video slides right near the front so visitors see them immediately
     const merged: PortfolioSlide[] = [];
@@ -906,6 +964,16 @@ export const PortfolioCarouselSection: React.FC<{
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5 self-start sm:self-auto">
+            {onOpenPortfolioEditor && (
+              <button
+                type="button"
+                onClick={onOpenPortfolioEditor}
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-blue-600/20 hover:bg-blue-600/35 border border-blue-400/40 text-xs sm:text-sm font-medium text-blue-100 transition-colors whitespace-nowrap shrink-0"
+              >
+                <Pencil className="w-3.5 h-3.5 text-blue-300" />
+                <span>Add / Edit Designs</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setVideoEditorOpen(true)}
@@ -938,7 +1006,7 @@ export const PortfolioCarouselSection: React.FC<{
           tabIndex={0}
           aria-roledescription="carousel"
           aria-label="Our Latest Work and AI UGC Videos"
-          className="relative rounded-3xl overflow-hidden border border-violet-400/30 bg-[#070416] shadow-[0_28px_90px_rgba(0,0,0,0.82)] min-h-[540px] sm:min-h-[560px] lg:min-h-[580px] flex flex-col justify-between focus-visible:outline-2 focus-visible:outline-violet-400"
+          className="relative rounded-3xl overflow-hidden border border-violet-400/30 bg-[#070416] shadow-[0_28px_90px_rgba(0,0,0,0.82)] min-h-[500px] sm:min-h-[560px] lg:min-h-[580px] 2xl:min-h-[640px] flex flex-col justify-between focus-visible:outline-2 focus-visible:outline-violet-400"
         >
           {/* Top Slide Progress Line */}
           <div className="absolute top-0 left-0 right-0 h-[3px] bg-white/10 z-30">
@@ -963,6 +1031,7 @@ export const PortfolioCarouselSection: React.FC<{
                   activeSlide.project.imageUrl ? (
                     <ActiveProjectStageMedia
                       imageUrl={activeSlide.project.imageUrl}
+                      imageFit={activeSlide.project.imageFit}
                       title={activeSlide.title}
                     />
                   ) : (
@@ -1042,6 +1111,22 @@ export const PortfolioCarouselSection: React.FC<{
                           <span>View Details</span>
                           <ArrowRight className="w-3.5 h-3.5" />
                         </button>
+                        {editMode && onUploadProjectImage && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onUploadProjectImage(activeSlide.project.id)
+                            }
+                            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-violet-600/80 hover:bg-violet-500 border border-violet-300/40 text-xs font-semibold text-white transition-colors whitespace-nowrap"
+                          >
+                            <Upload className="w-3.5 h-3.5" />
+                            <span>
+                              {activeSlide.project.imageUrl
+                                ? 'Change Image'
+                                : 'Upload Image'}
+                            </span>
+                          </button>
+                        )}
                       </>
                     ) : (
                       <>

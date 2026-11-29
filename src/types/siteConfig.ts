@@ -4,6 +4,8 @@ export type ServiceIconKey =
   | 'social-media'
   | 'shopify'
   | 'video-editing'
+  | 'ai-image'
+  | 'ai-video'
   | 'graphic-design'
   | 'analytics';
 
@@ -11,7 +13,8 @@ export type PortfolioVisualType =
   | 'social-phone'
   | 'growth-bars'
   | 'ecommerce-cart'
-  | 'brand-cube';
+  | 'brand-cube'
+  | 'design-board';
 
 export type SocialPlatform =
   | 'facebook'
@@ -97,6 +100,7 @@ export interface SocialLink {
 }
 
 export interface SiteConfig {
+  schemaVersion?: number;
   brand: {
     monogram: string;
     name: string;

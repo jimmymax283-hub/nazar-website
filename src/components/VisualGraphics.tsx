@@ -171,6 +171,76 @@ export const ServiceIconGraphic: React.FC<{ iconKey: ServiceIconKey }> = ({
         </svg>
       );
 
+    case 'ai-image':
+      return (
+        <svg viewBox="0 0 96 76" className="w-20 h-16 drop-shadow-[0_8px_20px_rgba(168,85,247,0.55)]" fill="none">
+          <defs>
+            <linearGradient id="ai-img-bg" x1="14" y1="12" x2="80" y2="66" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stopColor="#818CF8" />
+              <stop offset="55%" stopColor="#7C3AED" />
+              <stop offset="100%" stopColor="#1E1B4B" />
+            </linearGradient>
+            <linearGradient id="ai-spark" x1="62" y1="6" x2="84" y2="28" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stopColor="#FDE68A" />
+              <stop offset="100%" stopColor="#60A5FA" />
+            </linearGradient>
+          </defs>
+          <rect
+            x="14"
+            y="14"
+            width="62"
+            height="48"
+            rx="10"
+            fill="url(#ai-img-bg)"
+            stroke="#C4B5FD"
+            strokeWidth="1.8"
+          />
+          <circle cx="32" cy="30" r="5.5" fill="#FDE68A" />
+          <path
+            d="M20 55L36 39L48 49L57 40L70 55H20Z"
+            fill="#0F172A"
+            fillOpacity="0.6"
+            stroke="#93C5FD"
+            strokeWidth="1.5"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M73 7L75.6 14.4L83 17L75.6 19.6L73 27L70.4 19.6L63 17L70.4 14.4L73 7Z"
+            fill="url(#ai-spark)"
+          />
+        </svg>
+      );
+
+    case 'ai-video':
+      return (
+        <svg viewBox="0 0 96 76" className="w-20 h-16 drop-shadow-[0_8px_20px_rgba(59,130,246,0.58)]" fill="none">
+          <defs>
+            <linearGradient id="ai-vid-bg" x1="12" y1="14" x2="78" y2="64" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stopColor="#38BDF8" />
+              <stop offset="50%" stopColor="#6366F1" />
+              <stop offset="100%" stopColor="#312E81" />
+            </linearGradient>
+          </defs>
+          <rect
+            x="14"
+            y="16"
+            width="62"
+            height="44"
+            rx="10"
+            fill="url(#ai-vid-bg)"
+            stroke="#93C5FD"
+            strokeWidth="1.8"
+          />
+          <circle cx="45" cy="38" r="12" fill="#0B081D" fillOpacity="0.65" stroke="#E0F2FE" strokeWidth="1.6" />
+          <path d="M41.5 32.5L51.5 38L41.5 43.5V32.5Z" fill="#E0F2FE" />
+          <path
+            d="M75 8L77.2 14.2L83.5 16.5L77.2 18.8L75 25L72.8 18.8L66.5 16.5L72.8 14.2L75 8Z"
+            fill="#C084FC"
+          />
+          <rect x="22" y="64" width="46" height="4" rx="2" fill="#60A5FA" opacity="0.7" />
+        </svg>
+      );
+
     case 'graphic-design':
       return (
         <svg viewBox="0 0 96 76" className="w-20 h-16 drop-shadow-[0_8px_20px_rgba(96,165,250,0.5)]" fill="none">
@@ -291,6 +361,43 @@ export const PortfolioSceneGraphic: React.FC<{
             <circle cx="144" cy="99" r="7" fill="#3B82F6" stroke="#E0F2FE" strokeWidth="2" />
             <circle cx="186" cy="99" r="7" fill="#3B82F6" stroke="#E0F2FE" strokeWidth="2" />
           </svg>
+        </div>
+      );
+
+    case 'design-board':
+      return (
+        <div className="relative w-full h-full flex items-center justify-center overflow-hidden bg-[radial-gradient(circle_at_50%_50%,rgba(168,85,247,0.34),rgba(11,8,29,0.96)_72%)]">
+          {/* Back Layered Artboard */}
+          <div className="absolute w-32 h-40 rounded-2xl bg-[#161038] border border-blue-400/45 shadow-lg -rotate-12 -translate-x-10 translate-y-2 p-2.5 flex flex-col justify-between">
+            <div className="flex gap-1.5">
+              <span className="w-2.5 h-2.5 rounded-full bg-violet-400" />
+              <span className="w-2.5 h-2.5 rounded-full bg-blue-400" />
+              <span className="w-2.5 h-2.5 rounded-full bg-amber-300" />
+            </div>
+            <div className="h-14 rounded-lg bg-gradient-to-br from-blue-500/40 to-violet-500/40 border border-white/15" />
+            <div className="space-y-1.5">
+              <div className="h-2 w-4/5 rounded bg-white/25" />
+              <div className="h-2 w-3/5 rounded bg-white/15" />
+            </div>
+          </div>
+          {/* Front Featured Design Canvas */}
+          <div className="relative w-36 h-44 rounded-2xl bg-gradient-to-br from-[#231955] via-[#100b2d] to-[#070417] border-2 border-violet-400/75 shadow-[0_18px_40px_rgba(139,92,246,0.48)] rotate-6 translate-x-6 p-3 flex flex-col justify-between">
+            <div className="flex items-center justify-between">
+              <span className="text-[9px] font-bold tracking-wider uppercase text-violet-200">
+                Design
+              </span>
+              <span className="w-4 h-4 rounded-full bg-gradient-to-r from-blue-400 to-violet-400" />
+            </div>
+            <div className="flex-1 my-2 rounded-xl bg-[radial-gradient(circle_at_35%_35%,rgba(96,165,250,0.65),rgba(139,92,246,0.35)_60%,rgba(15,10,40,0.9))] border border-white/20 flex items-center justify-center">
+              <div className="w-10 h-10 rounded-full border-2 border-white/60 flex items-center justify-center">
+                <div className="w-4 h-4 rotate-45 bg-amber-300/90 rounded-sm" />
+              </div>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <span className="h-2 flex-1 rounded-full bg-violet-400/75" />
+              <span className="h-2 w-6 rounded-full bg-blue-400/75" />
+            </div>
+          </div>
         </div>
       );
 

@@ -824,6 +824,8 @@ export const SiteEditorDrawer: React.FC<SiteEditorDrawerProps> = ({
                         <option value="social-media">Social App Tiles</option>
                         <option value="shopify">Shopify Bag</option>
                         <option value="video-editing">Video Editing Slate</option>
+                        <option value="ai-image">AI Image Generation</option>
+                        <option value="ai-video">AI Video Generation</option>
                         <option value="analytics">Analytics Orbit</option>
                       </select>
                     </div>
@@ -1033,7 +1035,7 @@ export const SiteEditorDrawer: React.FC<SiteEditorDrawerProps> = ({
 
             <div className="flex items-center justify-between pt-2">
               <span className="text-xs font-semibold text-white">
-                Projects ({config.portfolio.projects.length})
+                Projects &amp; Designs ({config.portfolio.projects.length})
               </span>
               <button
                 type="button"
@@ -1046,16 +1048,16 @@ export const SiteEditorDrawer: React.FC<SiteEditorDrawerProps> = ({
                         ...config.portfolio.projects,
                         {
                           id: `proj-${Date.now()}`,
-                          title: 'New Growth Case Study',
-                          category: 'Performance Marketing',
-                          visualType: 'growth-bars',
+                          title: 'New Design Showcase',
+                          category: 'Creative Design',
+                          visualType: 'design-board',
                           imageFit: 'contain',
-                          metric: '+180% Revenue Growth',
+                          metric: 'Custom Brand Design',
                           client: 'Client Brand',
-                          summary: 'Full-funnel digital transformation.',
-                          strategy: 'Paid social + landing page testing.',
-                          outcome: 'Scaled monthly revenue profitably.',
-                          tags: ['Meta Ads', 'Strategy'],
+                          summary: 'Clean, modern visual design made for online growth.',
+                          strategy: 'Clear layout and bold colors that grab attention fast.',
+                          outcome: 'Ready-to-use creative design for social media and ads.',
+                          tags: ['Design', 'Creative'],
                         },
                       ],
                     },
@@ -1063,7 +1065,7 @@ export const SiteEditorDrawer: React.FC<SiteEditorDrawerProps> = ({
                 }
                 className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-violet-600 hover:bg-violet-500 text-[11px] font-semibold text-white"
               >
-                <Plus className="w-3 h-3" /> Add Project
+                <Plus className="w-3 h-3" /> Add Design / Project
               </button>
             </div>
 
@@ -1139,7 +1141,7 @@ export const SiteEditorDrawer: React.FC<SiteEditorDrawerProps> = ({
                   <div className="flex items-center justify-between gap-2">
                     <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-200">
                       <ImageIcon className="w-3.5 h-3.5 text-violet-300" />
-                      Project Image
+                      Design / Project Image
                     </span>
                     <div className="flex items-center gap-1.5">
                       <button
@@ -1303,7 +1305,8 @@ export const SiteEditorDrawer: React.FC<SiteEditorDrawerProps> = ({
                     >
                       <option value="social-phone">3D Social Smartphone</option>
                       <option value="growth-bars">Neon Growth Bars</option>
-                      <option value="ecommerce-cart">E-commerce Cart & Bags</option>
+                      <option value="ecommerce-cart">E-commerce Cart &amp; Bags</option>
+                      <option value="design-board">Creative Design Board</option>
                       <option value="brand-cube">3D Brand Cube</option>
                     </select>
                   </div>

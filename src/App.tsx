@@ -9,9 +9,11 @@ import {
   ChevronRight,
   Mail,
   Menu,
+  Pencil,
   Phone,
   Play,
   Plus,
+  SlidersHorizontal,
   Star,
   Trash2,
   TrendingUp,
@@ -80,6 +82,13 @@ const AboutModal = lazyWithRetry(
 );
 const ContactModal = lazyWithRetry(
   () => import('./components/Modals').then((m) => ({ default: m.ContactModal })),
+  NullFallbackComponent
+);
+const SiteEditorDrawer = lazyWithRetry(
+  () =>
+    import('./components/SiteEditorDrawer').then((m) => ({
+      default: m.SiteEditorDrawer,
+    })),
   NullFallbackComponent
 );
 
@@ -222,6 +231,31 @@ function mergeSiteConfig(raw: unknown): SiteConfig {
       ? parsed.portfolio.projects.filter((p) => Boolean(p && typeof p === 'object'))
       : DEFAULT_SITE_CONFIG.portfolio.projects;
 
+  const needsV2Seed = (parsed.schemaVersion ?? 1) < 2;
+  const mergedServicesItems =
+    savedServicesItems.length > 0
+      ? needsV2Seed
+        ? [
+            ...savedServicesItems,
+            ...DEFAULT_SITE_CONFIG.services.items.filter(
+              (defItem) => !savedServicesItems.some((s) => s.id === defItem.id)
+            ),
+          ]
+        : savedServicesItems
+      : DEFAULT_SITE_CONFIG.services.items;
+
+  const mergedPortfolioProjects =
+    safePortfolioProjects.length > 0
+      ? needsV2Seed
+        ? [
+            ...safePortfolioProjects,
+            ...DEFAULT_SITE_CONFIG.portfolio.projects.filter(
+              (defProj) => !safePortfolioProjects.some((p) => p.id === defProj.id)
+            ),
+          ]
+        : safePortfolioProjects
+      : DEFAULT_SITE_CONFIG.portfolio.projects;
+
   const safeRecentVideos = (
     Array.isArray(parsed.recentWork?.videos) &&
     parsed.recentWork.videos.length > 0
@@ -238,24 +272,19 @@ function mergeSiteConfig(raw: unknown): SiteConfig {
   return {
     ...DEFAULT_SITE_CONFIG,
     ...parsed,
+    schemaVersion: 2,
     brand: { ...DEFAULT_SITE_CONFIG.brand, ...parsed.brand },
     theme: { ...DEFAULT_SITE_CONFIG.theme, ...parsed.theme },
     portrait: { ...DEFAULT_SITE_CONFIG.portrait, ...parsed.portrait },
     services: {
       ...DEFAULT_SITE_CONFIG.services,
       ...parsed.services,
-      items:
-        savedServicesItems.length > 0
-          ? savedServicesItems
-          : DEFAULT_SITE_CONFIG.services.items,
+      items: mergedServicesItems,
     },
     portfolio: {
       ...DEFAULT_SITE_CONFIG.portfolio,
       ...parsed.portfolio,
-      projects:
-        safePortfolioProjects.length > 0
-          ? safePortfolioProjects
-          : DEFAULT_SITE_CONFIG.portfolio.projects,
+      projects: mergedPortfolioProjects,
     },
     about: {
       ...DEFAULT_SITE_CONFIG.about,
@@ -440,7 +469,7 @@ export default function App() {
               }
             }, 250);
           } else {
-            // Hydrate uploaded Recent Work video URLs if local cache had empty slots
+            // Hydrate uploaded media URLs and newly added default slots if local cache lacked them
             setConfig((prev) => {
               const mergedVideos = prev.recentWork.videos.map((v, idx) => {
                 const remoteVideo =
@@ -451,16 +480,51 @@ export default function App() {
                 }
                 return v;
               });
-              const changed = mergedVideos.some(
+              const mergedServices = prev.services.items.map((item) => {
+                const remoteItem = remoteHydrated.services.items.find(
+                  (ri) => ri.id === item.id
+                );
+                if (!item.imageUrl && remoteItem?.imageUrl) {
+                  return {
+                    ...item,
+                    imageUrl: remoteItem.imageUrl,
+                    imageFit: remoteItem.imageFit || item.imageFit,
+                  };
+                }
+                return item;
+              });
+              const mergedProjects = prev.portfolio.projects.map((proj) => {
+                const remoteProj = remoteHydrated.portfolio.projects.find(
+                  (rp) => rp.id === proj.id
+                );
+                if (!proj.imageUrl && remoteProj?.imageUrl) {
+                  return {
+                    ...proj,
+                    imageUrl: remoteProj.imageUrl,
+                    imageFit: remoteProj.imageFit || proj.imageFit,
+                  };
+                }
+                return proj;
+              });
+
+              const videosChanged = mergedVideos.some(
                 (v, i) => v.videoUrl !== prev.recentWork.videos[i]?.videoUrl
               );
-              if (!changed) return prev;
+              const servicesChanged = mergedServices.some(
+                (s, i) => s.imageUrl !== prev.services.items[i]?.imageUrl
+              );
+              const projectsChanged = mergedProjects.some(
+                (p, i) => p.imageUrl !== prev.portfolio.projects[i]?.imageUrl
+              );
+
+              if (!videosChanged && !servicesChanged && !projectsChanged) {
+                return prev;
+              }
               return {
                 ...prev,
-                recentWork: {
-                  ...prev.recentWork,
-                  videos: mergedVideos,
-                },
+                services: { ...prev.services, items: mergedServices },
+                portfolio: { ...prev.portfolio, projects: mergedProjects },
+                recentWork: { ...prev.recentWork, videos: mergedVideos },
               };
             });
           }
@@ -532,7 +596,16 @@ export default function App() {
   }, []);
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const editMode = false;
+  const [editMode, setEditMode] = useState(false);
+  const [editorOpen, setEditorOpen] = useState(false);
+  const [editorTab, setEditorTab] = useState<EditorSectionKey>('services');
+
+  const updateConfig: React.Dispatch<React.SetStateAction<SiteConfig>> = (
+    updater
+  ) => {
+    allowServerSyncRef.current = true;
+    setConfig(updater);
+  };
 
   // Interactive modals
   const [introOpen, setIntroOpen] = useState(false);
@@ -569,7 +642,7 @@ export default function App() {
     if (!file) return;
     try {
       const dataUrl = await compressImageFileToDataUrl(file, 1200, 0.88);
-      setConfig((prev) => ({
+      updateConfig((prev) => ({
         ...prev,
         portrait: {
           ...prev.portrait,
@@ -590,7 +663,7 @@ export default function App() {
     if (!file || !targetId) return;
     try {
       const dataUrl = await compressImageFileToDataUrl(file, 960, 0.86);
-      setConfig((prev) => ({
+      updateConfig((prev) => ({
         ...prev,
         services: {
           ...prev.services,
@@ -621,7 +694,7 @@ export default function App() {
     if (!file || !targetId) return;
     try {
       const dataUrl = await compressImageFileToDataUrl(file, 960, 0.86);
-      setConfig((prev) => ({
+      updateConfig((prev) => ({
         ...prev,
         portfolio: {
           ...prev.portfolio,
@@ -649,14 +722,30 @@ export default function App() {
       : 0;
   const activeTestimonial = config.testimonials.items[safeTestimonialIdx];
 
-  const openEditorSection = (_tab: EditorSectionKey) => {};
+  const openEditorSection = (tab: EditorSectionKey) => {
+    setEditMode(true);
+    setEditorTab(tab);
+    setEditorOpen(true);
+  };
 
   const scrollToTop = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const EditBadge: React.FC<{ section: EditorSectionKey; label: string }> = () =>
-    null;
+  const EditBadge: React.FC<{ section: EditorSectionKey; label: string }> = ({
+    section,
+    label,
+  }) =>
+    editMode ? (
+      <button
+        type="button"
+        onClick={() => openEditorSection(section)}
+        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-violet-600/85 hover:bg-violet-500 text-[11px] font-semibold text-white border border-violet-300/35 transition-colors"
+      >
+        <Pencil className="w-3 h-3" />
+        <span>Edit {label}</span>
+      </button>
+    ) : null;
 
   const renderSection = (sectionId: PageSectionId) => {
     switch (sectionId) {
@@ -666,7 +755,7 @@ export default function App() {
             key="front-portrait"
             config={config}
             editMode={editMode}
-            onChange={setConfig}
+            onChange={updateConfig}
             onOpenEditor={openEditorSection}
             onUploadPhoto={() => quickPhotoInputRef.current?.click()}
             onContactClick={() =>
@@ -706,7 +795,7 @@ export default function App() {
                       editMode={editMode}
                       className="text-xs sm:text-sm font-semibold tracking-wide text-violet-300"
                       onChange={(v) =>
-                        setConfig((c) => ({
+                        updateConfig((c) => ({
                           ...c,
                           hero: { ...c.hero, kicker: v },
                         }))
@@ -722,7 +811,7 @@ export default function App() {
                       editMode={editMode}
                       className="block"
                       onChange={(v) =>
-                        setConfig((c) => ({
+                        updateConfig((c) => ({
                           ...c,
                           hero: { ...c.hero, headlineLine1: v },
                         }))
@@ -742,7 +831,7 @@ export default function App() {
                         editMode={editMode}
                         className={editMode ? 'text-violet-300' : ''}
                         onChange={(v) =>
-                          setConfig((c) => ({
+                          updateConfig((c) => ({
                             ...c,
                             hero: { ...c.hero, headlineLine2: v },
                           }))
@@ -757,7 +846,7 @@ export default function App() {
                     editMode={editMode}
                     className="text-lg sm:text-xl font-medium text-slate-200"
                     onChange={(v) =>
-                      setConfig((c) => ({
+                      updateConfig((c) => ({
                         ...c,
                         hero: { ...c.hero, subheadline: v },
                       }))
@@ -771,7 +860,7 @@ export default function App() {
                     editMode={editMode}
                     className="text-sm sm:text-base text-slate-300/90 max-w-lg leading-relaxed"
                     onChange={(v) =>
-                      setConfig((c) => ({
+                      updateConfig((c) => ({
                         ...c,
                         hero: { ...c.hero, description: v },
                       }))
@@ -878,7 +967,7 @@ export default function App() {
                     value={config.services.kicker}
                     editMode={editMode}
                     onChange={(v) =>
-                      setConfig((c) => ({
+                      updateConfig((c) => ({
                         ...c,
                         services: { ...c.services, kicker: v },
                       }))
@@ -892,7 +981,7 @@ export default function App() {
                     value={config.services.headingPrefix}
                     editMode={editMode}
                     onChange={(v) =>
-                      setConfig((c) => ({
+                      updateConfig((c) => ({
                         ...c,
                         services: { ...c.services, headingPrefix: v },
                       }))
@@ -903,7 +992,7 @@ export default function App() {
                     editMode={editMode}
                     className="neon-gradient-text"
                     onChange={(v) =>
-                      setConfig((c) => ({
+                      updateConfig((c) => ({
                         ...c,
                         services: { ...c.services, headingHighlight: v },
                       }))
@@ -917,7 +1006,7 @@ export default function App() {
                   editMode={editMode}
                   className="text-sm sm:text-base text-slate-300/90"
                   onChange={(v) =>
-                    setConfig((c) => ({
+                    updateConfig((c) => ({
                       ...c,
                       services: { ...c.services, subtitle: v },
                     }))
@@ -925,12 +1014,19 @@ export default function App() {
                 />
 
                 <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
-                  <EditBadge section="services" label="Services" />
+                  <button
+                    type="button"
+                    onClick={() => openEditorSection('services')}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-violet-600/20 hover:bg-violet-600/35 text-xs font-medium text-violet-100 border border-violet-400/35 transition-colors"
+                  >
+                    <Upload className="w-3.5 h-3.5 text-violet-300" />
+                    <span>Edit / Upload Service Images</span>
+                  </button>
                   {editMode && (
                     <button
                       type="button"
                       onClick={() =>
-                        setConfig((c) => ({
+                        updateConfig((c) => ({
                           ...c,
                           services: {
                             ...c.services,
@@ -939,20 +1035,20 @@ export default function App() {
                               {
                                 id: `srv-${Date.now()}`,
                                 title: 'New Service',
-                                tagline: 'Strategy. Execute. Scale.',
-                                description: 'Custom digital growth service.',
+                                tagline: 'Simple. Smart. Fast.',
+                                description: 'Custom online growth service for your business.',
                                 deliverables: [
-                                  'Strategy audit',
-                                  'Monthly sprint',
+                                  'Full setup & planning',
+                                  'Monthly growth updates',
                                 ],
-                                iconKey: 'analytics',
+                                iconKey: 'ai-image',
                                 imageFit: 'contain',
                               },
                             ],
                           },
                         }))
                       }
-                      className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-white/[0.08] hover:bg-violet-600/80 text-xs font-semibold text-white border border-white/15 transition-colors"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/[0.08] hover:bg-violet-600/80 text-xs font-semibold text-white border border-white/15 transition-colors"
                     >
                       <Plus className="w-3.5 h-3.5" />
                       Add Service Card
@@ -961,7 +1057,7 @@ export default function App() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-5 2xl:gap-6">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5 2xl:gap-6">
                 {config.services.items.map((service, idx) => (
                   <Motion3DCard
                     key={service.id}
@@ -1019,7 +1115,7 @@ export default function App() {
                                 type="button"
                                 onClick={(e) => {
                                   e.stopPropagation();
-                                  setConfig((c) => ({
+                                  updateConfig((c) => ({
                                     ...c,
                                     services: {
                                       ...c.services,
@@ -1048,7 +1144,7 @@ export default function App() {
                                 type="button"
                                 onClick={(e) => {
                                   e.stopPropagation();
-                                  setConfig((c) => ({
+                                  updateConfig((c) => ({
                                     ...c,
                                     services: {
                                       ...c.services,
@@ -1072,7 +1168,7 @@ export default function App() {
                               type="button"
                               onClick={(e) => {
                                 e.stopPropagation();
-                                setConfig((c) => ({
+                                updateConfig((c) => ({
                                   ...c,
                                   services: {
                                     ...c.services,
@@ -1102,7 +1198,7 @@ export default function App() {
                             value={service.title}
                             editMode={editMode}
                             onChange={(v) =>
-                              setConfig((c) => ({
+                              updateConfig((c) => ({
                                 ...c,
                                 services: {
                                   ...c.services,
@@ -1122,7 +1218,7 @@ export default function App() {
                             value={service.tagline}
                             editMode={editMode}
                             onChange={(v) =>
-                              setConfig((c) => ({
+                              updateConfig((c) => ({
                                 ...c,
                                 services: {
                                   ...c.services,
@@ -1208,7 +1304,7 @@ export default function App() {
                         value={config.about.kicker}
                         editMode={editMode}
                         onChange={(v) =>
-                          setConfig((c) => ({
+                          updateConfig((c) => ({
                             ...c,
                             about: { ...c.about, kicker: v },
                           }))
@@ -1223,7 +1319,7 @@ export default function App() {
                       value={config.about.headingPrefix}
                       editMode={editMode}
                       onChange={(v) =>
-                        setConfig((c) => ({
+                        updateConfig((c) => ({
                           ...c,
                           about: { ...c.about, headingPrefix: v },
                         }))
@@ -1234,7 +1330,7 @@ export default function App() {
                       editMode={editMode}
                       className="neon-gradient-text"
                       onChange={(v) =>
-                        setConfig((c) => ({
+                        updateConfig((c) => ({
                           ...c,
                           about: { ...c.about, headingHighlight: v },
                         }))
@@ -1249,7 +1345,7 @@ export default function App() {
                     editMode={editMode}
                     className="text-sm sm:text-base text-slate-300 leading-relaxed"
                     onChange={(v) =>
-                      setConfig((c) => ({
+                      updateConfig((c) => ({
                         ...c,
                         about: { ...c.about, bio: v },
                       }))
@@ -1321,7 +1417,7 @@ export default function App() {
                       editMode={editMode}
                       className="font-display italic font-semibold text-xl sm:text-2xl text-slate-200 tracking-tight -rotate-3 inline-block"
                       onChange={(v) =>
-                        setConfig((c) => ({
+                        updateConfig((c) => ({
                           ...c,
                           brand: { ...c.brand, tagline: v },
                         }))
@@ -1340,9 +1436,15 @@ export default function App() {
           <ComponentErrorBoundary key="portfolio" fallback={null}>
             <PortfolioCarouselSection
               config={config}
+              editMode={editMode}
               onOpenProjectModal={(projectId) =>
                 setPortfolioModalState({ open: true, projectId })
               }
+              onOpenPortfolioEditor={() => openEditorSection('portfolio')}
+              onUploadProjectImage={(projectId) => {
+                uploadingProjectIdRef.current = projectId;
+                portfolioPhotoInputRef.current?.click();
+              }}
               onRequestUgc={() =>
                 setContactModalState({
                   open: true,
@@ -1354,7 +1456,7 @@ export default function App() {
                   ...config,
                   recentWork: nextRecentWork,
                 };
-                setConfig(nextConfig);
+                updateConfig(nextConfig);
                 await persistConfigToServer(nextConfig);
               }}
             />
@@ -1387,7 +1489,7 @@ export default function App() {
                           value={config.testimonials.kicker}
                           editMode={editMode}
                           onChange={(v) =>
-                            setConfig((c) => ({
+                            updateConfig((c) => ({
                               ...c,
                               testimonials: { ...c.testimonials, kicker: v },
                             }))
@@ -1401,7 +1503,7 @@ export default function App() {
                         value={config.testimonials.heading}
                         editMode={editMode}
                         onChange={(v) =>
-                          setConfig((c) => ({
+                          updateConfig((c) => ({
                             ...c,
                             testimonials: { ...c.testimonials, heading: v },
                           }))
@@ -1414,7 +1516,7 @@ export default function App() {
                       editMode={editMode}
                       className="text-xs sm:text-sm text-slate-300/85"
                       onChange={(v) =>
-                        setConfig((c) => ({
+                        updateConfig((c) => ({
                           ...c,
                           testimonials: { ...c.testimonials, subtitle: v },
                         }))
@@ -1536,7 +1638,7 @@ export default function App() {
                           value={config.contact.kicker}
                           editMode={editMode}
                           onChange={(v) =>
-                            setConfig((c) => ({
+                            updateConfig((c) => ({
                               ...c,
                               contact: { ...c.contact, kicker: v },
                             }))
@@ -1550,7 +1652,7 @@ export default function App() {
                         value={config.contact.headingPrefix}
                         editMode={editMode}
                         onChange={(v) =>
-                          setConfig((c) => ({
+                          updateConfig((c) => ({
                             ...c,
                             contact: { ...c.contact, headingPrefix: v },
                           }))
@@ -1561,7 +1663,7 @@ export default function App() {
                         editMode={editMode}
                         className="neon-gradient-text"
                         onChange={(v) =>
-                          setConfig((c) => ({
+                          updateConfig((c) => ({
                             ...c,
                             contact: { ...c.contact, headingHighlight: v },
                           }))
@@ -1575,7 +1677,7 @@ export default function App() {
                       editMode={editMode}
                       className="text-sm sm:text-base text-slate-300/90 leading-relaxed"
                       onChange={(v) =>
-                        setConfig((c) => ({
+                        updateConfig((c) => ({
                           ...c,
                           contact: { ...c.contact, subtitle: v },
                         }))
@@ -1803,8 +1905,29 @@ export default function App() {
 
         {/* Inline Edit Mode Helper Strip */}
         {editMode && (
-          <div className="relative z-30 bg-violet-950/90 border-b border-violet-400/35 px-6 py-2 text-center text-xs text-violet-100">
-            Edit Mode Active — Click any dashed text on the page to edit directly, or use the Studio Panel to manage cards, layout order, and 3D motion.
+          <div className="relative z-30 bg-violet-950/95 border-b border-violet-400/35 px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-center gap-3 text-xs text-violet-100">
+            <span>
+              Edit Mode Active — Click any text or Upload Image button to customize.
+            </span>
+            <button
+              type="button"
+              onClick={() => setEditorOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-violet-600 hover:bg-violet-500 text-white font-semibold transition-colors"
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+              <span>Open Studio Panel</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setEditMode(false);
+                setEditorOpen(false);
+              }}
+              className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-white/10 hover:bg-white/20 text-white font-medium transition-colors"
+            >
+              <Check className="w-3.5 h-3.5" />
+              <span>Done Editing</span>
+            </button>
           </div>
         )}
 
@@ -1834,7 +1957,7 @@ export default function App() {
                       value={config.brand.name}
                       editMode={editMode}
                       onChange={(v) =>
-                        setConfig((c) => ({
+                        updateConfig((c) => ({
                           ...c,
                           brand: { ...c.brand, name: v },
                         }))
@@ -1846,7 +1969,7 @@ export default function App() {
                       value={config.brand.role}
                       editMode={editMode}
                       onChange={(v) =>
-                        setConfig((c) => ({
+                        updateConfig((c) => ({
                           ...c,
                           brand: { ...c.brand, role: v },
                         }))
@@ -1912,7 +2035,7 @@ export default function App() {
                         value={config.contact.phone}
                         editMode={editMode}
                         onChange={(v) =>
-                          setConfig((c) => ({
+                          updateConfig((c) => ({
                             ...c,
                             contact: { ...c.contact, phone: v },
                           }))
@@ -1925,7 +2048,7 @@ export default function App() {
                         value={config.contact.email}
                         editMode={editMode}
                         onChange={(v) =>
-                          setConfig((c) => ({
+                          updateConfig((c) => ({
                             ...c,
                             contact: { ...c.contact, email: v },
                           }))
@@ -1953,12 +2076,28 @@ export default function App() {
                 )}
               </div>
 
-              <div className="text-slate-500 text-center sm:text-right flex items-center gap-2 justify-center sm:justify-end">
+              <div className="text-slate-500 text-center sm:text-right flex flex-wrap items-center gap-3 justify-center sm:justify-end">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (editMode) {
+                      setEditMode(false);
+                      setEditorOpen(false);
+                    } else {
+                      setEditMode(true);
+                      setEditorOpen(true);
+                    }
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/[0.06] hover:bg-violet-600/35 border border-white/15 text-[11px] font-medium text-slate-200 hover:text-white transition-colors"
+                >
+                  <Pencil className="w-3 h-3 text-violet-300" />
+                  <span>{editMode ? 'Exit Edit Mode' : 'Edit Site'}</span>
+                </button>
                 <InlineEditableText
                   value={config.brand.copyright}
                   editMode={editMode}
                   onChange={(v) =>
-                    setConfig((c) => ({
+                    updateConfig((c) => ({
                       ...c,
                       brand: { ...c.brand, copyright: v },
                     }))
@@ -2048,6 +2187,24 @@ export default function App() {
                 config={config}
                 defaultSubject={contactModalState.subject}
                 onClose={() => setContactModalState({ open: false, subject: '' })}
+              />
+            )}
+
+            {editorOpen && (
+              <SiteEditorDrawer
+                config={config}
+                activeTab={editorTab}
+                onTabChange={setEditorTab}
+                onChange={updateConfig}
+                onReset={() => {
+                  try {
+                    localStorage.removeItem(STORAGE_KEY);
+                  } catch {
+                    // Ignore storage cleanup errors
+                  }
+                  updateConfig(DEFAULT_SITE_CONFIG);
+                }}
+                onClose={() => setEditorOpen(false)}
               />
             )}
           </Suspense>

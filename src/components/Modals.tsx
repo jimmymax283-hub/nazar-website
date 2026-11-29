@@ -421,7 +421,7 @@ export const PortfolioModal: React.FC<{
           ? selected.title
           : selectedVideo
             ? selectedVideo.title
-            : 'All Projects & AI UGC Videos'
+            : 'All Designs, Projects & AI UGC Videos'
       }
       onClose={onClose}
       maxWidth="max-w-4xl"
@@ -572,7 +572,7 @@ export const PortfolioModal: React.FC<{
                     : 'text-slate-300 hover:text-white'
                 }`}
               >
-                Projects ({projects.length})
+                Designs &amp; Projects ({projects.length})
               </button>
               <button
                 type="button"

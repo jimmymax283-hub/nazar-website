@@ -1,6 +1,7 @@
 import { SiteConfig } from '../types/siteConfig';
 
 export const DEFAULT_SITE_CONFIG: SiteConfig = {
+  schemaVersion: 2,
   brand: {
     monogram: 'NJ',
     name: 'Nazar Jalalzai',
@@ -131,6 +132,36 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
         ],
         iconKey: 'video-editing',
       },
+      {
+        id: 'srv-ai-image',
+        title: 'AI Image Generation',
+        tagline: 'Custom Visuals. Fast & Unique.',
+        description:
+          'We create eye-catching AI product photos, ad posters, and brand images made to stand out on social media and websites.',
+        deliverables: [
+          'Studio-style product photos made with AI',
+          'Eye-catching ad posters and social media visuals',
+          'YouTube thumbnails and website banners',
+          'Clean custom edits ready for any ad size',
+        ],
+        iconKey: 'ai-image',
+        imageFit: 'contain',
+      },
+      {
+        id: 'srv-ai-video',
+        title: 'AI Video Generation',
+        tagline: 'Smart Videos. More Views.',
+        description:
+          'We create modern AI product videos, talking presenter clips, and short video ads that grab attention and bring buyers.',
+        deliverables: [
+          'AI UGC product videos and presenter clips',
+          'Short AI video ads for Facebook, Instagram & TikTok',
+          'Clear voiceovers, smooth motion, and captions',
+          'Fast testing clips to see which video sells best',
+        ],
+        iconKey: 'ai-video',
+        imageFit: 'contain',
+      },
     ],
   },
   about: {
@@ -235,6 +266,38 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
         outcome:
           'Made 44% of viewers stop scrolling on ads and made the brand easy to recognize.',
         tags: ['3D Look', 'Ad Designs', 'Brand Style'],
+      },
+      {
+        id: 'proj-social-ad-designs',
+        title: 'Social Media & Ad Designs',
+        category: 'Graphic & Ad Design',
+        visualType: 'design-board',
+        imageFit: 'contain',
+        metric: 'Scroll-Stopping Ad & Post Graphics',
+        client: 'Brand Design Collection',
+        summary:
+          'Clean, bold social media posts, carousel slides, and ad banners designed to look great on every phone screen.',
+        strategy:
+          'Used clear headlines, balanced colors, and strong product layouts so buyers stop scrolling and click.',
+        outcome:
+          'Gave brands a cleaner, more trusted look and helped bring more ad clicks and profile visits.',
+        tags: ['Post Designs', 'Ad Banners', 'Social Graphics'],
+      },
+      {
+        id: 'proj-ai-visual-designs',
+        title: 'AI Visual & Brand Designs',
+        category: 'AI Creative Design',
+        visualType: 'design-board',
+        imageFit: 'contain',
+        metric: 'Custom AI Images & Creative Art',
+        client: 'NJ Design Studio',
+        summary:
+          'Custom AI-generated product photos, creative scenes, and brand visuals made for ads, stores, and campaigns.',
+        strategy:
+          'Combined modern AI image generation with clean editing to make studio-level visuals fast.',
+        outcome:
+          'Ready-to-post creative visuals that save time and make products look high quality online.',
+        tags: ['AI Images', 'Product Scenes', 'Creative Design'],
       },
     ],
   },
