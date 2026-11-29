@@ -34,9 +34,10 @@ import { FrontPortraitSection } from './components/FrontPortraitSection';
 import { InteractiveParticleField } from './components/InteractiveParticleField';
 import { NeonCursorEffect } from './components/NeonCursorEffect';
 import { WhatsAppButton } from './components/WhatsAppButton';
-import { ViewportLazyMount } from './components/ViewportLazyMount';
 import { ComponentErrorBoundary } from './components/ComponentErrorBoundary';
 import { lazyWithRetry, NullFallbackComponent } from './utils/lazyWithRetry';
+import { Hero3DLogo } from './components/Hero3DLogo';
+import { Laptop3DShowcase } from './components/Laptop3DShowcase';
 import {
   HandshakeGraphic,
   ServiceIconGraphic,
@@ -48,30 +49,6 @@ import {
   Hero3DLogoSkeleton,
   Laptop3DShowcaseSkeleton,
 } from './components/LoadingSkeletons';
-
-const Hero3DLogoFallback: React.FC<{ monogram: string }> = ({ monogram }) => (
-  <Hero3DLogoSkeleton monogram={monogram} />
-);
-
-const Laptop3DShowcaseFallback: React.FC<{
-  monogram: string;
-  badgeText: string;
-}> = ({ monogram, badgeText }) => (
-  <Laptop3DShowcaseSkeleton monogram={monogram} badgeText={badgeText} />
-);
-
-const Hero3DLogo = lazyWithRetry(
-  () => import('./components/Hero3DLogo').then((m) => ({ default: m.Hero3DLogo })),
-  Hero3DLogoFallback
-);
-
-const Laptop3DShowcase = lazyWithRetry(
-  () =>
-    import('./components/Laptop3DShowcase').then((m) => ({
-      default: m.Laptop3DShowcase,
-    })),
-  Laptop3DShowcaseFallback
-);
 
 const VisitorChatbot = lazyWithRetry(
   () =>
@@ -840,22 +817,15 @@ export default function App() {
                       <Hero3DLogoSkeleton monogram={config.brand.monogram} />
                     }
                   >
-                    <ViewportLazyMount
-                      rootMargin="900px"
-                      fallback={
-                        <Hero3DLogoSkeleton monogram={config.brand.monogram} />
-                      }
-                    >
-                      <Hero3DLogo
-                        monogram={config.brand.monogram}
-                        primaryBlue={config.theme.primaryBlue}
-                        primaryPurple={config.theme.primaryPurple}
-                        rotationSpeed={config.theme.rotationSpeed}
-                        glowIntensity={config.theme.glowIntensity}
-                        full3DSpin={config.theme.full3DSpin}
-                        floatIntensity={config.theme.floatIntensity}
-                      />
-                    </ViewportLazyMount>
+                    <Hero3DLogo
+                      monogram={config.brand.monogram}
+                      primaryBlue={config.theme.primaryBlue}
+                      primaryPurple={config.theme.primaryPurple}
+                      rotationSpeed={config.theme.rotationSpeed}
+                      glowIntensity={config.theme.glowIntensity}
+                      full3DSpin={config.theme.full3DSpin}
+                      floatIntensity={config.theme.floatIntensity}
+                    />
                   </ComponentErrorBoundary>
                   <p className="text-center text-xs text-slate-400 mt-1">
                     Drag to spin the 3D {config.brand.monogram} logo
@@ -1218,24 +1188,14 @@ export default function App() {
                       />
                     }
                   >
-                    <ViewportLazyMount
-                      rootMargin="550px"
-                      fallback={
-                        <Laptop3DShowcaseSkeleton
-                          monogram={config.brand.monogram}
-                          badgeText={config.about.hologramBadgeText}
-                        />
-                      }
-                    >
-                      <Laptop3DShowcase
-                        monogram={config.brand.monogram}
-                        primaryBlue={config.theme.primaryBlue}
-                        primaryPurple={config.theme.primaryPurple}
-                        badgeText={config.about.hologramBadgeText}
-                        rotationSpeed={config.theme.rotationSpeed}
-                        floatIntensity={config.theme.floatIntensity}
-                      />
-                    </ViewportLazyMount>
+                    <Laptop3DShowcase
+                      monogram={config.brand.monogram}
+                      primaryBlue={config.theme.primaryBlue}
+                      primaryPurple={config.theme.primaryPurple}
+                      badgeText={config.about.hologramBadgeText}
+                      rotationSpeed={config.theme.rotationSpeed}
+                      floatIntensity={config.theme.floatIntensity}
+                    />
                   </ComponentErrorBoundary>
                 </div>
 
@@ -1686,16 +1646,27 @@ export default function App() {
     <MotionConfig reducedMotion="user">
       <div
         id="top"
-        className="relative min-h-screen bg-[#050311] text-slate-100 overflow-x-clip"
+        className="relative min-h-screen bg-[#040915] text-slate-100 overflow-x-clip"
       >
-        {/* Clean Static Obsidian Neon Backdrop (zero video/GPU load, fast on all devices) */}
+        {/* Full-Screen Adjusted Artwork Background (Mobile, Laptop, Desktop & Projector) */}
         <div
           aria-hidden="true"
-          className="pointer-events-none fixed inset-0 z-0"
-          style={{
-            background: `radial-gradient(circle at 18% 12%, ${config.theme.primaryBlue}1c 0%, transparent 45%), radial-gradient(circle at 82% 22%, ${config.theme.primaryPurple}20 0%, transparent 48%), radial-gradient(circle at 50% 88%, ${config.theme.primaryPurple}14 0%, transparent 52%), #050311`,
-          }}
-        />
+          className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[#040915]"
+        >
+          <img
+            src="./assets/aistudio/Instagram_9915ed91.jpg"
+            alt=""
+            decoding="async"
+            fetchPriority="high"
+            className="w-full h-full object-cover object-[50%_24%] sm:object-[50%_22%] lg:object-[50%_24%] brightness-[0.78] contrast-[1.06] saturate-[1.08] select-none"
+          />
+          <div
+            className="absolute inset-0"
+            style={{
+              background: `radial-gradient(circle at 50% 24%, transparent 16%, rgba(4, 7, 19, 0.5) 70%, rgba(4, 6, 17, 0.84) 100%), linear-gradient(180deg, rgba(5, 3, 17, 0.42) 0%, rgba(5, 3, 17, 0.34) 42%, rgba(5, 3, 17, 0.72) 100%)`,
+            }}
+          />
+        </div>
 
         {/* Hidden Global Photo Uploader Inputs */}
         <input
@@ -1721,7 +1692,7 @@ export default function App() {
         />
 
         {/* TOP NAVIGATION BAR — Strictly adheres to 3-Zone Top Bar Contract */}
-        <header className="sticky top-0 z-40 bg-[#050311]/92 border-b border-white/[0.08]">
+        <header className="sticky top-0 z-40 bg-[#050311]/78 border-b border-white/[0.08]">
           <div className="max-w-7xl 2xl:max-w-[1520px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-12 h-20 flex items-center justify-between gap-6 lg:gap-8">
             {/* Zone 1: Single-line Brand Wordmark */}
             <a
@@ -1850,7 +1821,7 @@ export default function App() {
           whileInView={{ opacity: 1, y: 0 }}
           viewport={SECTION_VIEWPORT}
           transition={{ duration: 0.5, ease: SECTION_EASE }}
-          className="relative z-10 border-t border-white/10 bg-[#04020d]"
+          className="relative z-10 border-t border-white/10 bg-[#04020d]/85"
         >
           <div className="max-w-7xl 2xl:max-w-[1520px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-12 py-8">
             <div className="flex flex-col md:flex-row items-center justify-between gap-6">

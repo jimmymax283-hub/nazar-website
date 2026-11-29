@@ -6,7 +6,6 @@ import {
   createEmblemTexture,
   createHoloCardTexture,
 } from '../utils/proceduralTextures';
-import { getOptimalPixelRatio, isSoftwareWebGL } from '../utils/webglDetect';
 import { Laptop3DShowcaseSkeleton } from './LoadingSkeletons';
 
 interface Laptop3DShowcaseProps {
@@ -30,7 +29,6 @@ export const Laptop3DShowcase: React.FC<Laptop3DShowcaseProps> = ({
 }) => {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const [webglFailed, setWebglFailed] = useState(false);
-  const [isSceneReady, setIsSceneReady] = useState(false);
   const configRef = useRef({
     monogram,
     primaryBlue,
@@ -63,19 +61,13 @@ export const Laptop3DShowcase: React.FC<Laptop3DShowcaseProps> = ({
   useEffect(() => {
     const mount = mountRef.current;
     if (!mount) return;
-    let notifiedReady = false;
-
-    const isSoftwareGl = isSoftwareWebGL();
-    if (isSoftwareGl) {
-      setWebglFailed(true);
-      return;
-    }
 
     const width = mount.clientWidth || 460;
     const height = mount.clientHeight || 400;
     const isMobile =
       window.innerWidth < 768 ||
       window.matchMedia('(pointer: coarse)').matches;
+    const targetDpr = Math.min(window.devicePixelRatio || 1, isMobile ? 1.25 : 1.5);
 
     let renderer: THREE.WebGLRenderer;
     let envTex: THREE.Texture | null = null;
@@ -99,16 +91,9 @@ export const Laptop3DShowcase: React.FC<Laptop3DShowcaseProps> = ({
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       renderer.toneMappingExposure = 1.15;
-      renderer.setPixelRatio(getOptimalPixelRatio(false, isMobile));
+      renderer.setPixelRatio(targetDpr);
       renderer.setSize(width, height);
       mount.appendChild(renderer.domElement);
-
-      if (!isMobile) {
-        const pmremGenerator = new THREE.PMREMGenerator(renderer);
-        envTex = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
-        scene.environment = envTex;
-        pmremGenerator.dispose();
-      }
     } catch {
       renderer.dispose();
       if (renderer.domElement.parentNode === mount) {
@@ -118,7 +103,7 @@ export const Laptop3DShowcase: React.FC<Laptop3DShowcaseProps> = ({
       return;
     }
 
-    const maxAniso = renderer.capabilities.getMaxAnisotropy();
+    const maxAniso = Math.min(4, renderer.capabilities.getMaxAnisotropy());
 
     scene.add(new THREE.HemisphereLight(0xa5b4fc, 0x1e1b4b, isMobile ? 1.45 : 1.0));
     const key = new THREE.DirectionalLight(0xffffff, isMobile ? 2.2 : 2.0);
@@ -146,8 +131,8 @@ export const Laptop3DShowcase: React.FC<Laptop3DShowcaseProps> = ({
     const showcaseGroup = new THREE.Group();
     scene.add(showcaseGroup);
 
-    // 1. Pedestal Disc & Dual Neon Glowing Rings
-    const pedestalDiscGeo = new THREE.CylinderGeometry(1.95, 2.1, 0.14, 48);
+    // 1. Pedestal Disc & Dual Neon Glowing Rings (exact original colors)
+    const pedestalDiscGeo = new THREE.CylinderGeometry(1.95, 2.1, 0.14, 36);
     const pedestalDiscMat = new THREE.MeshPhysicalMaterial({
       color: 0x0f0b24,
       metalness: 0.78,
@@ -158,7 +143,7 @@ export const Laptop3DShowcase: React.FC<Laptop3DShowcaseProps> = ({
     pedestalDisc.position.set(0, -0.78, 0);
     showcaseGroup.add(pedestalDisc);
 
-    const ring1Geo = new THREE.TorusGeometry(2.15, 0.04, 16, 80);
+    const ring1Geo = new THREE.TorusGeometry(2.15, 0.04, 14, 64);
     const ring1Mat = new THREE.MeshStandardMaterial({
       color: 0x93c5fd,
       emissive: new THREE.Color(configRef.current.primaryBlue),
@@ -170,7 +155,7 @@ export const Laptop3DShowcase: React.FC<Laptop3DShowcaseProps> = ({
     ring1.position.y = -0.68;
     showcaseGroup.add(ring1);
 
-    const ring2Geo = new THREE.TorusGeometry(2.45, 0.032, 16, 80);
+    const ring2Geo = new THREE.TorusGeometry(2.45, 0.032, 14, 64);
     const ring2Mat = new THREE.MeshStandardMaterial({
       color: 0xd8b4fe,
       emissive: new THREE.Color(configRef.current.primaryPurple),
@@ -338,10 +323,6 @@ export const Laptop3DShowcase: React.FC<Laptop3DShowcaseProps> = ({
     badgeCard.rotation.set(0, -0.28, -0.04);
     showcaseGroup.add(badgeCard);
 
-    if (!isSoftwareGl) {
-      renderer.compile(scene, camera);
-    }
-
     updateTexturesRef.current = () => {
       const { monogram: m, primaryBlue: b, primaryPurple: p, badgeText: bt } =
         configRef.current;
@@ -384,8 +365,8 @@ export const Laptop3DShowcase: React.FC<Laptop3DShowcaseProps> = ({
 
     const onPointerMove = (e: PointerEvent) => {
       const rect = mount.getBoundingClientRect();
-      pointerX = ((e.clientX - rect.left) / rect.width - 0.5) * 2;
-      pointerY = ((e.clientY - rect.top) / rect.height - 0.5) * 2;
+      pointerX = ((e.clientX - rect.left) / Math.max(1, rect.width) - 0.5) * 2;
+      pointerY = ((e.clientY - rect.top) / Math.max(1, rect.height) - 0.5) * 2;
       if (isDragging) {
         dragOffsetY += (e.clientX - lastX) * 0.008;
         lastX = e.clientX;
@@ -399,9 +380,9 @@ export const Laptop3DShowcase: React.FC<Laptop3DShowcaseProps> = ({
       isDragging = false;
     };
 
-    mount.addEventListener('pointermove', onPointerMove);
-    mount.addEventListener('pointerdown', onPointerDown);
-    window.addEventListener('pointerup', onPointerUp);
+    mount.addEventListener('pointermove', onPointerMove, { passive: true });
+    mount.addEventListener('pointerdown', onPointerDown, { passive: true });
+    window.addEventListener('pointerup', onPointerUp, { passive: true });
 
     const onResize = () => {
       if (!mount) return;
@@ -412,10 +393,10 @@ export const Laptop3DShowcase: React.FC<Laptop3DShowcaseProps> = ({
         window.matchMedia('(pointer: coarse)').matches;
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
-      renderer.setPixelRatio(getOptimalPixelRatio(isSoftwareGl, mobileNow));
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobileNow ? 1.25 : 1.5));
       renderer.setSize(w, h);
     };
-    window.addEventListener('resize', onResize);
+    window.addEventListener('resize', onResize, { passive: true });
     const resizeObserver =
       typeof ResizeObserver !== 'undefined'
         ? new ResizeObserver(onResize)
@@ -428,6 +409,20 @@ export const Laptop3DShowcase: React.FC<Laptop3DShowcaseProps> = ({
     let inViewport = true;
     let tabVisible = !document.hidden;
     let isRunning = false;
+
+    const envTimer = !isMobile
+      ? window.setTimeout(() => {
+          if (disposed) return;
+          try {
+            const pmremGenerator = new THREE.PMREMGenerator(renderer);
+            envTex = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
+            scene.environment = envTex;
+            pmremGenerator.dispose();
+          } catch {
+            // Keep direct lighting fallback
+          }
+        }, 60)
+      : undefined;
 
     const pauseLoop = () => {
       isRunning = false;
@@ -504,11 +499,9 @@ export const Laptop3DShowcase: React.FC<Laptop3DShowcaseProps> = ({
         delta
       );
 
-      // Laptop gently levitates above its glowing rings
       laptopGroup.position.y = -0.52 + Math.sin(elapsed * 1.4) * 0.07 * floatAmt;
       laptopGroup.rotation.y = 0.34 + Math.sin(elapsed * 0.8 * speed) * 0.16;
 
-      // Holographic cards bob & sway in 3D space
       chartCard.position.y = 0.55 + Math.sin(elapsed * 1.6) * 0.12 * floatAmt;
       chartCard.rotation.y = 0.35 + Math.sin(elapsed * 1.1) * 0.14;
 
@@ -518,16 +511,11 @@ export const Laptop3DShowcase: React.FC<Laptop3DShowcaseProps> = ({
       badgeCard.position.y = -0.02 + Math.sin(elapsed * 1.5 + 2.4) * 0.1 * floatAmt;
       badgeCard.rotation.y = -0.28 + Math.sin(elapsed * 0.9 + 1.0) * 0.12;
 
-      // Dual pedestal rings counter-rotate
       ring1.rotation.z = -elapsed * 0.4 * speed;
       ring2.rotation.z = elapsed * 0.55 * speed;
 
       try {
         renderer.render(scene, camera);
-        if (!notifiedReady) {
-          notifiedReady = true;
-          setIsSceneReady(true);
-        }
       } catch {
         disposed = true;
         setWebglFailed(true);
@@ -540,6 +528,7 @@ export const Laptop3DShowcase: React.FC<Laptop3DShowcaseProps> = ({
 
     return () => {
       disposed = true;
+      if (envTimer !== undefined) window.clearTimeout(envTimer);
       pauseLoop();
       intersectionObserver.disconnect();
       document.removeEventListener('visibilitychange', onVisibilityChange);
@@ -600,22 +589,10 @@ export const Laptop3DShowcase: React.FC<Laptop3DShowcaseProps> = ({
   }
 
   return (
-    <div className="relative w-full h-[300px] sm:h-[360px] lg:h-[400px] 2xl:h-[440px] select-none cursor-grab active:cursor-grabbing touch-pan-y">
-      {!isSceneReady && (
-        <div className="absolute inset-0 z-10 pointer-events-none">
-          <Laptop3DShowcaseSkeleton
-            monogram={monogram}
-            badgeText={badgeText}
-          />
-        </div>
-      )}
-      <div
-        ref={mountRef}
-        className={`w-full h-full touch-pan-y transition-opacity duration-300 ${
-          isSceneReady ? 'opacity-100' : 'opacity-0'
-        }`}
-        aria-label="Interactive 3D Laptop Showcase"
-      />
-    </div>
+    <div
+      ref={mountRef}
+      className="relative w-full h-[300px] sm:h-[360px] lg:h-[400px] 2xl:h-[440px] select-none cursor-grab active:cursor-grabbing touch-pan-y"
+      aria-label="Interactive 3D Laptop Showcase"
+    />
   );
 };

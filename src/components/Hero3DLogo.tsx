@@ -5,7 +5,6 @@ import {
   createContactShadowTexture,
   createEmblemTexture,
 } from '../utils/proceduralTextures';
-import { getOptimalPixelRatio, isSoftwareWebGL } from '../utils/webglDetect';
 import { Hero3DLogoSkeleton } from './LoadingSkeletons';
 
 interface Hero3DLogoProps {
@@ -31,7 +30,6 @@ export const Hero3DLogo: React.FC<Hero3DLogoProps> = ({
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [webglFailed, setWebglFailed] = useState(false);
-  const [isSceneReady, setIsSceneReady] = useState(false);
   const configRef = useRef({
     monogram,
     primaryBlue,
@@ -67,19 +65,13 @@ export const Hero3DLogo: React.FC<Hero3DLogoProps> = ({
   useEffect(() => {
     const mount = containerRef.current;
     if (!mount) return;
-    let notifiedReady = false;
-
-    const isSoftwareGl = isSoftwareWebGL();
-    if (isSoftwareGl) {
-      setWebglFailed(true);
-      return;
-    }
 
     const width = mount.clientWidth || 520;
     const height = mount.clientHeight || 480;
     const isMobile =
       window.innerWidth < 768 ||
       window.matchMedia('(pointer: coarse)').matches;
+    const targetDpr = Math.min(window.devicePixelRatio || 1, isMobile ? 1.25 : 1.5);
 
     let renderer: THREE.WebGLRenderer;
     let envTex: THREE.Texture | null = null;
@@ -102,17 +94,10 @@ export const Hero3DLogo: React.FC<Hero3DLogoProps> = ({
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       renderer.toneMappingExposure = 1.15;
-      renderer.setPixelRatio(getOptimalPixelRatio(false, isMobile));
+      renderer.setPixelRatio(targetDpr);
       renderer.setSize(width, height);
       renderer.shadowMap.enabled = false;
       mount.appendChild(renderer.domElement);
-
-      if (!isMobile) {
-        const pmremGenerator = new THREE.PMREMGenerator(renderer);
-        envTex = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
-        scene.environment = envTex;
-        pmremGenerator.dispose();
-      }
     } catch {
       renderer.dispose();
       if (renderer.domElement.parentNode === mount) {
@@ -122,19 +107,26 @@ export const Hero3DLogo: React.FC<Hero3DLogoProps> = ({
       return;
     }
 
-    const maxAniso = renderer.capabilities.getMaxAnisotropy();
+    const maxAniso = Math.min(4, renderer.capabilities.getMaxAnisotropy());
 
-    // 3-point neon + studio lighting rig
-    const hemiLight = new THREE.HemisphereLight(0x818cf8, 0x1e1b4b, isMobile ? 1.35 : 0.9);
+    // Exact original 3-point neon + studio lighting rig
+    const hemiLight = new THREE.HemisphereLight(
+      0x818cf8,
+      0x1e1b4b,
+      isMobile ? 1.35 : 0.9
+    );
     scene.add(hemiLight);
 
-    const keyLight = new THREE.DirectionalLight(0xe0e7ff, isMobile ? 2.4 : 2.2);
+    const keyLight = new THREE.DirectionalLight(
+      0xe0e7ff,
+      isMobile ? 2.4 : 2.2
+    );
     keyLight.position.set(4, 6, 5);
     scene.add(keyLight);
 
     const bluePoint = new THREE.PointLight(
       new THREE.Color(configRef.current.primaryBlue),
-      8,
+      8 * configRef.current.glowIntensity,
       14,
       1.6
     );
@@ -143,7 +135,7 @@ export const Hero3DLogo: React.FC<Hero3DLogoProps> = ({
 
     const purplePoint = new THREE.PointLight(
       new THREE.Color(configRef.current.primaryPurple),
-      9,
+      9 * configRef.current.glowIntensity,
       14,
       1.6
     );
@@ -158,8 +150,8 @@ export const Hero3DLogo: React.FC<Hero3DLogoProps> = ({
     const heroGroup = new THREE.Group();
     scene.add(heroGroup);
 
-    // 1. Core Obsidian Sphere with Dual-Sided Emblem Texture
-    const sphereSegs = isMobile ? 32 : 48;
+    // 1. Core Obsidian Sphere with Dual-Sided Emblem Texture (exact original materials)
+    const sphereSegs = isMobile ? 28 : 40;
     const sphereGeo = new THREE.SphereGeometry(1.18, sphereSegs, sphereSegs);
     const emblemTex = createEmblemTexture(
       configRef.current.monogram,
@@ -177,8 +169,8 @@ export const Hero3DLogo: React.FC<Hero3DLogoProps> = ({
     const coreSphere = new THREE.Mesh(sphereGeo, coreMat);
     heroGroup.add(coreSphere);
 
-    // 2. Outer Glossy Glass Shell (lightweight specular highlight shell)
-    const glassSegs = isMobile ? 24 : 36;
+    // 2. Outer Glossy Glass Shell
+    const glassSegs = isMobile ? 20 : 28;
     const glassGeo = new THREE.SphereGeometry(1.24, glassSegs, glassSegs);
     const glassMat = new THREE.MeshStandardMaterial({
       color: 0xc4b5fd,
@@ -192,12 +184,12 @@ export const Hero3DLogo: React.FC<Hero3DLogoProps> = ({
     glassShell.renderOrder = 2;
     heroGroup.add(glassShell);
 
-    // 3. Tilted Metallic Orbital Ring Assembly (3 distinct ring parts)
+    // 3. Tilted Metallic Orbital Ring Assembly (exact original colors & clearcoat)
     const ringGroup = new THREE.Group();
     ringGroup.rotation.set(0.46, 0.25, -0.44);
     heroGroup.add(ringGroup);
 
-    const mainRingGeo = new THREE.TorusGeometry(1.88, 0.13, 28, 96);
+    const mainRingGeo = new THREE.TorusGeometry(1.88, 0.13, 20, 72);
     const mainRingMat = new THREE.MeshPhysicalMaterial({
       color: 0x312e81,
       metalness: 0.92,
@@ -210,7 +202,7 @@ export const Hero3DLogo: React.FC<Hero3DLogoProps> = ({
     mainRing.scale.set(1, 1, 0.45);
     ringGroup.add(mainRing);
 
-    const innerNeonGeo = new THREE.TorusGeometry(1.74, 0.028, 16, 96);
+    const innerNeonGeo = new THREE.TorusGeometry(1.74, 0.028, 12, 72);
     const innerNeonMat = new THREE.MeshStandardMaterial({
       color: 0x93c5fd,
       emissive: new THREE.Color(configRef.current.primaryBlue),
@@ -220,7 +212,7 @@ export const Hero3DLogo: React.FC<Hero3DLogoProps> = ({
     const innerNeon = new THREE.Mesh(innerNeonGeo, innerNeonMat);
     ringGroup.add(innerNeon);
 
-    const outerAccentGeo = new THREE.TorusGeometry(2.04, 0.018, 16, 96);
+    const outerAccentGeo = new THREE.TorusGeometry(2.04, 0.018, 12, 72);
     const outerAccentMat = new THREE.MeshStandardMaterial({
       color: 0xd8b4fe,
       emissive: new THREE.Color(configRef.current.primaryPurple),
@@ -235,7 +227,7 @@ export const Hero3DLogo: React.FC<Hero3DLogoProps> = ({
     thinOrbitGroup.rotation.set(-0.58, 0.55, 0.3);
     heroGroup.add(thinOrbitGroup);
 
-    const thinOrbitGeo = new THREE.TorusGeometry(2.35, 0.012, 12, 96);
+    const thinOrbitGeo = new THREE.TorusGeometry(2.35, 0.012, 10, 72);
     const thinOrbitMat = new THREE.MeshBasicMaterial({
       color: 0x60a5fa,
       transparent: true,
@@ -244,8 +236,7 @@ export const Hero3DLogo: React.FC<Hero3DLogoProps> = ({
     const thinOrbit = new THREE.Mesh(thinOrbitGeo, thinOrbitMat);
     thinOrbitGroup.add(thinOrbit);
 
-    // Orbiting glowing energy spheres along the outer track
-    const satGeo = new THREE.SphereGeometry(0.065, 16, 16);
+    const satGeo = new THREE.SphereGeometry(0.065, 12, 12);
     const satMat = new THREE.MeshStandardMaterial({
       color: 0xe0e7ff,
       emissive: new THREE.Color(configRef.current.primaryBlue),
@@ -329,8 +320,8 @@ export const Hero3DLogo: React.FC<Hero3DLogoProps> = ({
     terrainGroup.add(glowPlane);
 
     // 7. Ambient Orbital Star Particles (InstancedMesh)
-    const particleCount = 60;
-    const pGeo = new THREE.SphereGeometry(0.025, 8, 8);
+    const particleCount = isMobile ? 36 : 56;
+    const pGeo = new THREE.SphereGeometry(0.025, 6, 6);
     const pMat = new THREE.MeshBasicMaterial({ color: 0xa5b4fc });
     const particles = new THREE.InstancedMesh(pGeo, pMat, particleCount);
     const dummy = new THREE.Object3D();
@@ -349,10 +340,6 @@ export const Hero3DLogo: React.FC<Hero3DLogoProps> = ({
     }
     particles.computeBoundingSphere();
     scene.add(particles);
-
-    if (!isSoftwareGl) {
-      renderer.compile(scene, camera);
-    }
 
     rebuildTextureRef.current = () => {
       const { monogram: m, primaryBlue: b, primaryPurple: p, glowIntensity: g } =
@@ -384,8 +371,8 @@ export const Hero3DLogo: React.FC<Hero3DLogoProps> = ({
 
     const onPointerMove = (e: PointerEvent) => {
       const rect = mount.getBoundingClientRect();
-      pointerX = ((e.clientX - rect.left) / rect.width - 0.5) * 2;
-      pointerY = ((e.clientY - rect.top) / rect.height - 0.5) * 2;
+      pointerX = ((e.clientX - rect.left) / Math.max(1, rect.width) - 0.5) * 2;
+      pointerY = ((e.clientY - rect.top) / Math.max(1, rect.height) - 0.5) * 2;
       if (isDragging) {
         dragOffsetY += (e.clientX - lastX) * 0.008;
         dragOffsetX += (e.clientY - lastY) * 0.006;
@@ -403,9 +390,9 @@ export const Hero3DLogo: React.FC<Hero3DLogoProps> = ({
       isDragging = false;
     };
 
-    mount.addEventListener('pointermove', onPointerMove);
-    mount.addEventListener('pointerdown', onPointerDown);
-    window.addEventListener('pointerup', onPointerUp);
+    mount.addEventListener('pointermove', onPointerMove, { passive: true });
+    mount.addEventListener('pointerdown', onPointerDown, { passive: true });
+    window.addEventListener('pointerup', onPointerUp, { passive: true });
 
     const onResize = () => {
       if (!mount) return;
@@ -416,10 +403,10 @@ export const Hero3DLogo: React.FC<Hero3DLogoProps> = ({
         window.matchMedia('(pointer: coarse)').matches;
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
-      renderer.setPixelRatio(getOptimalPixelRatio(isSoftwareGl, mobileNow));
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobileNow ? 1.25 : 1.5));
       renderer.setSize(w, h);
     };
-    window.addEventListener('resize', onResize);
+    window.addEventListener('resize', onResize, { passive: true });
     const resizeObserver =
       typeof ResizeObserver !== 'undefined'
         ? new ResizeObserver(onResize)
@@ -432,6 +419,21 @@ export const Hero3DLogo: React.FC<Hero3DLogoProps> = ({
     let inViewport = true;
     let tabVisible = !document.hidden;
     let isRunning = false;
+
+    // Attach original studio RoomEnvironment reflections right after first paint so colors match 100% without stalling startup
+    const envTimer = !isMobile
+      ? window.setTimeout(() => {
+          if (disposed) return;
+          try {
+            const pmremGenerator = new THREE.PMREMGenerator(renderer);
+            envTex = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
+            scene.environment = envTex;
+            pmremGenerator.dispose();
+          } catch {
+            // Keep direct lighting fallback
+          }
+        }, 40)
+      : undefined;
 
     const pauseLoop = () => {
       isRunning = false;
@@ -490,7 +492,6 @@ export const Hero3DLogo: React.FC<Hero3DLogoProps> = ({
       const { rotationSpeed: speed, full3DSpin: spin360, floatIntensity: floatAmt } =
         configRef.current;
 
-      // Smooth damped tilt toward mouse + drag
       _targetRot.set(
         pointerY * 0.24 + dragOffsetX,
         pointerX * 0.42 + dragOffsetY,
@@ -509,17 +510,14 @@ export const Hero3DLogo: React.FC<Hero3DLogoProps> = ({
         delta
       );
 
-      // Levitation & multi-axis orbital motion
       heroGroup.position.y = Math.sin(elapsed * 1.6) * 0.12 * floatAmt + 0.15;
 
-      // Core NJ Sphere rotation: full 360° spin or gentle front sweep
       if (spin360) {
         coreSphere.rotation.y += delta * 0.55 * speed;
       } else {
         coreSphere.rotation.y = Math.sin(elapsed * 0.85 * speed) * 0.36;
       }
 
-      // Dynamic 3D gyroscopic ring movement
       ringGroup.rotation.z = -0.44 + Math.sin(elapsed * 0.9 * speed) * 0.16;
       ringGroup.rotation.x = 0.46 + Math.cos(elapsed * 0.7 * speed) * 0.12;
       ringGroup.rotation.y += delta * 0.75 * speed;
@@ -527,7 +525,6 @@ export const Hero3DLogo: React.FC<Hero3DLogoProps> = ({
       thinOrbitGroup.rotation.z -= delta * 0.6 * speed;
       thinOrbitGroup.rotation.y += delta * 0.35 * speed;
 
-      // Crystals orbiting smoothly in 3D paths around the sphere
       crystalMeshes.forEach((cm, idx) => {
         const spec = crystalSpecs[idx];
         const a = spec.angle + elapsed * spec.speed * speed;
@@ -540,20 +537,14 @@ export const Hero3DLogo: React.FC<Hero3DLogoProps> = ({
         cm.rotation.x += delta * 0.35 * speed;
       });
 
-      // Dynamic particle drift
       particles.rotation.y = elapsed * 0.18 * speed;
       particles.rotation.z = Math.sin(elapsed * 0.4) * 0.08;
 
-      // Orbit neon accent lights subtly for shimmering reflections
       bluePoint.position.x = -2.6 + Math.sin(elapsed * 0.8) * 0.6;
       purplePoint.position.x = 2.8 + Math.cos(elapsed * 0.8) * 0.6;
 
       try {
         renderer.render(scene, camera);
-        if (!notifiedReady) {
-          notifiedReady = true;
-          setIsSceneReady(true);
-        }
       } catch {
         disposed = true;
         setWebglFailed(true);
@@ -566,6 +557,7 @@ export const Hero3DLogo: React.FC<Hero3DLogoProps> = ({
 
     return () => {
       disposed = true;
+      if (envTimer !== undefined) window.clearTimeout(envTimer);
       pauseLoop();
       intersectionObserver.disconnect();
       document.removeEventListener('visibilitychange', onVisibilityChange);
@@ -614,19 +606,10 @@ export const Hero3DLogo: React.FC<Hero3DLogoProps> = ({
   }
 
   return (
-    <div className="relative w-full h-[340px] sm:h-[420px] lg:h-[480px] 2xl:h-[540px] select-none cursor-grab active:cursor-grabbing touch-pan-y">
-      {!isSceneReady && (
-        <div className="absolute inset-0 z-10 pointer-events-none">
-          <Hero3DLogoSkeleton monogram={monogram} />
-        </div>
-      )}
-      <div
-        ref={containerRef}
-        className={`w-full h-full touch-pan-y transition-opacity duration-300 ${
-          isSceneReady ? 'opacity-100' : 'opacity-0'
-        }`}
-        aria-label="Interactive 3D rotating NJ brand emblem"
-      />
-    </div>
+    <div
+      ref={containerRef}
+      className="relative w-full h-[340px] sm:h-[420px] lg:h-[480px] 2xl:h-[540px] select-none cursor-grab active:cursor-grabbing touch-pan-y"
+      aria-label="Interactive 3D rotating NJ brand emblem"
+    />
   );
 };
