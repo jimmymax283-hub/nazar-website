@@ -7,7 +7,6 @@ import {
 } from '../utils/proceduralTextures';
 import { getOptimalPixelRatio, isSoftwareWebGL } from '../utils/webglDetect';
 import { Hero3DLogoSkeleton } from './LoadingSkeletons';
-import { NJEmblem } from './NJEmblem';
 
 interface Hero3DLogoProps {
   monogram: string;
@@ -71,6 +70,10 @@ export const Hero3DLogo: React.FC<Hero3DLogoProps> = ({
     let notifiedReady = false;
 
     const isSoftwareGl = isSoftwareWebGL();
+    if (isSoftwareGl) {
+      setWebglFailed(true);
+      return;
+    }
 
     const width = mount.clientWidth || 520;
     const height = mount.clientHeight || 480;
@@ -78,14 +81,11 @@ export const Hero3DLogo: React.FC<Hero3DLogoProps> = ({
       window.innerWidth < 768 ||
       window.matchMedia('(pointer: coarse)').matches;
 
-    const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(40, width / height, 0.1, 100);
-    camera.position.set(0, 0.35, 6.4);
-
     let renderer: THREE.WebGLRenderer;
+    let envTex: THREE.Texture | null = null;
     try {
       renderer = new THREE.WebGLRenderer({
-        antialias: !isSoftwareGl && !isMobile,
+        antialias: !isMobile,
         alpha: true,
         powerPreference: isMobile ? 'default' : 'high-performance',
       });
@@ -93,29 +93,43 @@ export const Hero3DLogo: React.FC<Hero3DLogoProps> = ({
       setWebglFailed(true);
       return;
     }
-    renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.15;
-    renderer.setPixelRatio(getOptimalPixelRatio(isSoftwareGl, isMobile));
-    renderer.setSize(width, height);
-    renderer.shadowMap.enabled = !isSoftwareGl && !isMobile;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    mount.appendChild(renderer.domElement);
 
-    const pmremGenerator = new THREE.PMREMGenerator(renderer);
-    const envTex = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
-    scene.environment = envTex;
-    pmremGenerator.dispose();
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(40, width / height, 0.1, 100);
+    camera.position.set(0, 0.35, 6.4);
+
+    try {
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.15;
+      renderer.setPixelRatio(getOptimalPixelRatio(false, isMobile));
+      renderer.setSize(width, height);
+      renderer.shadowMap.enabled = false;
+      mount.appendChild(renderer.domElement);
+
+      if (!isMobile) {
+        const pmremGenerator = new THREE.PMREMGenerator(renderer);
+        envTex = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
+        scene.environment = envTex;
+        pmremGenerator.dispose();
+      }
+    } catch {
+      renderer.dispose();
+      if (renderer.domElement.parentNode === mount) {
+        mount.removeChild(renderer.domElement);
+      }
+      setWebglFailed(true);
+      return;
+    }
 
     const maxAniso = renderer.capabilities.getMaxAnisotropy();
 
     // 3-point neon + studio lighting rig
-    const hemiLight = new THREE.HemisphereLight(0x818cf8, 0x1e1b4b, 0.9);
+    const hemiLight = new THREE.HemisphereLight(0x818cf8, 0x1e1b4b, isMobile ? 1.35 : 0.9);
     scene.add(hemiLight);
 
-    const keyLight = new THREE.DirectionalLight(0xe0e7ff, 2.2);
+    const keyLight = new THREE.DirectionalLight(0xe0e7ff, isMobile ? 2.4 : 2.2);
     keyLight.position.set(4, 6, 5);
-    keyLight.castShadow = !isSoftwareGl;
     scene.add(keyLight);
 
     const bluePoint = new THREE.PointLight(
@@ -145,7 +159,7 @@ export const Hero3DLogo: React.FC<Hero3DLogoProps> = ({
     scene.add(heroGroup);
 
     // 1. Core Obsidian Sphere with Dual-Sided Emblem Texture
-    const sphereSegs = isMobile ? 36 : 64;
+    const sphereSegs = isMobile ? 32 : 48;
     const sphereGeo = new THREE.SphereGeometry(1.18, sphereSegs, sphereSegs);
     const emblemTex = createEmblemTexture(
       configRef.current.monogram,
@@ -154,29 +168,24 @@ export const Hero3DLogo: React.FC<Hero3DLogoProps> = ({
       maxAniso,
       'sphere'
     );
-    const coreMat = new THREE.MeshPhysicalMaterial({
+    const coreMat = new THREE.MeshStandardMaterial({
       map: emblemTex,
-      roughness: 0.14,
+      roughness: 0.16,
       metalness: 0.28,
-      clearcoat: 1.0,
-      clearcoatRoughness: 0.08,
-      envMapIntensity: 1.4,
+      envMapIntensity: isMobile ? 0.6 : 1.3,
     });
     const coreSphere = new THREE.Mesh(sphereGeo, coreMat);
     heroGroup.add(coreSphere);
 
-    // 2. Outer Glossy Glass Shell (avoid costly multi-pass transmission on mobile/softwareGL)
-    const glassSegs = isMobile ? 28 : 48;
+    // 2. Outer Glossy Glass Shell (lightweight specular highlight shell)
+    const glassSegs = isMobile ? 24 : 36;
     const glassGeo = new THREE.SphereGeometry(1.24, glassSegs, glassSegs);
-    const glassMat = new THREE.MeshPhysicalMaterial({
+    const glassMat = new THREE.MeshStandardMaterial({
       color: 0xc4b5fd,
-      roughness: 0.06,
-      metalness: 0.05,
-      transmission: isSoftwareGl || isMobile ? 0 : 0.72,
+      roughness: 0.08,
+      metalness: 0.1,
       transparent: true,
-      opacity: isSoftwareGl || isMobile ? 0.22 : 0.35,
-      ior: 1.5,
-      clearcoat: 1.0,
+      opacity: 0.22,
       depthWrite: false,
     });
     const glassShell = new THREE.Mesh(glassGeo, glassMat);
@@ -470,27 +479,6 @@ export const Hero3DLogo: React.FC<Hero3DLogoProps> = ({
     renderer.domElement.addEventListener('webglcontextlost', onContextLost);
     renderer.domElement.addEventListener('webglcontextrestored', onContextRestored);
 
-    function afterDraw(cb: () => void) {
-      const gl = renderer.getContext() as WebGL2RenderingContext;
-      if (typeof gl.fenceSync !== 'function') {
-        frameId = window.setTimeout(cb, 80);
-        return;
-      }
-      const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
-      gl.flush();
-      const poll = () => {
-        if (disposed || contextLost) return;
-        const state = sync && gl.getSyncParameter(sync, gl.SYNC_STATUS);
-        if (state === gl.UNSIGNALED) {
-          frameId = window.setTimeout(poll, 5);
-        } else {
-          if (sync) gl.deleteSync(sync);
-          frameId = window.setTimeout(cb, 80);
-        }
-      };
-      frameId = window.setTimeout(poll, 5);
-    }
-
     function tick() {
       if (disposed || contextLost || !inViewport || !tabVisible) {
         isRunning = false;
@@ -560,13 +548,18 @@ export const Hero3DLogo: React.FC<Hero3DLogoProps> = ({
       bluePoint.position.x = -2.6 + Math.sin(elapsed * 0.8) * 0.6;
       purplePoint.position.x = 2.8 + Math.cos(elapsed * 0.8) * 0.6;
 
-      renderer.render(scene, camera);
-      if (!notifiedReady) {
-        notifiedReady = true;
-        setIsSceneReady(true);
+      try {
+        renderer.render(scene, camera);
+        if (!notifiedReady) {
+          notifiedReady = true;
+          setIsSceneReady(true);
+        }
+      } catch {
+        disposed = true;
+        setWebglFailed(true);
+        return;
       }
-      if (isSoftwareGl) afterDraw(tick);
-      else frameId = requestAnimationFrame(tick);
+      frameId = requestAnimationFrame(tick);
     }
 
     resumeLoop();
@@ -608,7 +601,7 @@ export const Hero3DLogo: React.FC<Hero3DLogoProps> = ({
       shadowTex.dispose();
       pGeo.dispose();
       pMat.dispose();
-      envTex.dispose();
+      envTex?.dispose();
       renderer.dispose();
       if (renderer.domElement.parentNode === mount) {
         mount.removeChild(renderer.domElement);
@@ -617,25 +610,19 @@ export const Hero3DLogo: React.FC<Hero3DLogoProps> = ({
   }, []);
 
   if (webglFailed) {
-    return (
-      <div className="relative w-full h-[340px] sm:h-[420px] lg:h-[480px] 2xl:h-[540px] flex items-center justify-center select-none">
-        <div className="relative flex items-center justify-center w-52 h-52 sm:w-64 sm:h-64 rounded-full border border-violet-400/35 bg-[radial-gradient(circle,rgba(139,92,246,0.28),rgba(5,3,17,0.92)_72%)] shadow-[0_0_70px_rgba(99,102,241,0.38)] animate-pulse">
-          <NJEmblem monogram={monogram} size={108} />
-        </div>
-      </div>
-    );
+    return <Hero3DLogoSkeleton monogram={monogram} />;
   }
 
   return (
     <div className="relative w-full h-[340px] sm:h-[420px] lg:h-[480px] 2xl:h-[540px] select-none cursor-grab active:cursor-grabbing touch-pan-y">
       {!isSceneReady && (
-        <div className="absolute inset-0 z-10 pointer-events-none transition-opacity duration-500">
+        <div className="absolute inset-0 z-10 pointer-events-none">
           <Hero3DLogoSkeleton monogram={monogram} />
         </div>
       )}
       <div
         ref={containerRef}
-        className={`w-full h-full touch-pan-y transition-opacity duration-500 ${
+        className={`w-full h-full touch-pan-y transition-opacity duration-300 ${
           isSceneReady ? 'opacity-100' : 'opacity-0'
         }`}
         aria-label="Interactive 3D rotating NJ brand emblem"

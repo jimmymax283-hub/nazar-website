@@ -8,7 +8,6 @@ import {
 } from '../utils/proceduralTextures';
 import { getOptimalPixelRatio, isSoftwareWebGL } from '../utils/webglDetect';
 import { Laptop3DShowcaseSkeleton } from './LoadingSkeletons';
-import { NJEmblem } from './NJEmblem';
 
 interface Laptop3DShowcaseProps {
   monogram: string;
@@ -67,6 +66,10 @@ export const Laptop3DShowcase: React.FC<Laptop3DShowcaseProps> = ({
     let notifiedReady = false;
 
     const isSoftwareGl = isSoftwareWebGL();
+    if (isSoftwareGl) {
+      setWebglFailed(true);
+      return;
+    }
 
     const width = mount.clientWidth || 460;
     const height = mount.clientHeight || 400;
@@ -74,15 +77,11 @@ export const Laptop3DShowcase: React.FC<Laptop3DShowcaseProps> = ({
       window.innerWidth < 768 ||
       window.matchMedia('(pointer: coarse)').matches;
 
-    const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(38, width / height, 0.1, 100);
-    camera.position.set(0.3, 1.35, 6.2);
-    camera.lookAt(0, 0.15, 0);
-
     let renderer: THREE.WebGLRenderer;
+    let envTex: THREE.Texture | null = null;
     try {
       renderer = new THREE.WebGLRenderer({
-        antialias: !isSoftwareGl && !isMobile,
+        antialias: !isMobile,
         alpha: true,
         powerPreference: isMobile ? 'default' : 'high-performance',
       });
@@ -90,22 +89,39 @@ export const Laptop3DShowcase: React.FC<Laptop3DShowcaseProps> = ({
       setWebglFailed(true);
       return;
     }
-    renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.15;
-    renderer.setPixelRatio(getOptimalPixelRatio(isSoftwareGl, isMobile));
-    renderer.setSize(width, height);
-    mount.appendChild(renderer.domElement);
 
-    const pmremGenerator = new THREE.PMREMGenerator(renderer);
-    const envTex = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
-    scene.environment = envTex;
-    pmremGenerator.dispose();
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(38, width / height, 0.1, 100);
+    camera.position.set(0.3, 1.35, 6.2);
+    camera.lookAt(0, 0.15, 0);
+
+    try {
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.15;
+      renderer.setPixelRatio(getOptimalPixelRatio(false, isMobile));
+      renderer.setSize(width, height);
+      mount.appendChild(renderer.domElement);
+
+      if (!isMobile) {
+        const pmremGenerator = new THREE.PMREMGenerator(renderer);
+        envTex = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
+        scene.environment = envTex;
+        pmremGenerator.dispose();
+      }
+    } catch {
+      renderer.dispose();
+      if (renderer.domElement.parentNode === mount) {
+        mount.removeChild(renderer.domElement);
+      }
+      setWebglFailed(true);
+      return;
+    }
 
     const maxAniso = renderer.capabilities.getMaxAnisotropy();
 
-    scene.add(new THREE.HemisphereLight(0xa5b4fc, 0x1e1b4b, 1.0));
-    const key = new THREE.DirectionalLight(0xffffff, 2.0);
+    scene.add(new THREE.HemisphereLight(0xa5b4fc, 0x1e1b4b, isMobile ? 1.45 : 1.0));
+    const key = new THREE.DirectionalLight(0xffffff, isMobile ? 2.2 : 2.0);
     key.position.set(4, 6, 5);
     scene.add(key);
 
@@ -459,27 +475,6 @@ export const Laptop3DShowcase: React.FC<Laptop3DShowcaseProps> = ({
     renderer.domElement.addEventListener('webglcontextlost', onContextLost);
     renderer.domElement.addEventListener('webglcontextrestored', onContextRestored);
 
-    function afterDraw(cb: () => void) {
-      const gl = renderer.getContext() as WebGL2RenderingContext;
-      if (typeof gl.fenceSync !== 'function') {
-        frameId = window.setTimeout(cb, 80);
-        return;
-      }
-      const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
-      gl.flush();
-      const poll = () => {
-        if (disposed || contextLost) return;
-        const state = sync && gl.getSyncParameter(sync, gl.SYNC_STATUS);
-        if (state === gl.UNSIGNALED) {
-          frameId = window.setTimeout(poll, 5);
-        } else {
-          if (sync) gl.deleteSync(sync);
-          frameId = window.setTimeout(cb, 80);
-        }
-      };
-      frameId = window.setTimeout(poll, 5);
-    }
-
     function tick() {
       if (disposed || contextLost || !inViewport || !tabVisible) {
         isRunning = false;
@@ -527,13 +522,18 @@ export const Laptop3DShowcase: React.FC<Laptop3DShowcaseProps> = ({
       ring1.rotation.z = -elapsed * 0.4 * speed;
       ring2.rotation.z = elapsed * 0.55 * speed;
 
-      renderer.render(scene, camera);
-      if (!notifiedReady) {
-        notifiedReady = true;
-        setIsSceneReady(true);
+      try {
+        renderer.render(scene, camera);
+        if (!notifiedReady) {
+          notifiedReady = true;
+          setIsSceneReady(true);
+        }
+      } catch {
+        disposed = true;
+        setWebglFailed(true);
+        return;
       }
-      if (isSoftwareGl) afterDraw(tick);
-      else frameId = requestAnimationFrame(tick);
+      frameId = requestAnimationFrame(tick);
     }
 
     resumeLoop();
@@ -582,7 +582,7 @@ export const Laptop3DShowcase: React.FC<Laptop3DShowcaseProps> = ({
       badgeGeo.dispose();
       badgeMat.dispose();
       badgeTex.dispose();
-      envTex.dispose();
+      envTex?.dispose();
       renderer.dispose();
       if (renderer.domElement.parentNode === mount) {
         mount.removeChild(renderer.domElement);
@@ -592,25 +592,26 @@ export const Laptop3DShowcase: React.FC<Laptop3DShowcaseProps> = ({
 
   if (webglFailed) {
     return (
-      <div className="relative w-full h-[300px] sm:h-[360px] lg:h-[400px] 2xl:h-[440px] rounded-2xl bg-[radial-gradient(circle,rgba(99,102,241,0.22),rgba(5,3,17,0.88)_72%)] border border-white/10 flex flex-col items-center justify-center gap-3 select-none">
-        <NJEmblem monogram={monogram} size={86} />
-        <span className="text-xs font-semibold text-violet-200 tracking-wide">
-          {badgeText}
-        </span>
-      </div>
+      <Laptop3DShowcaseSkeleton
+        monogram={monogram}
+        badgeText={badgeText}
+      />
     );
   }
 
   return (
     <div className="relative w-full h-[300px] sm:h-[360px] lg:h-[400px] 2xl:h-[440px] select-none cursor-grab active:cursor-grabbing touch-pan-y">
       {!isSceneReady && (
-        <div className="absolute inset-0 z-10 pointer-events-none transition-opacity duration-500">
-          <Laptop3DShowcaseSkeleton monogram={monogram} />
+        <div className="absolute inset-0 z-10 pointer-events-none">
+          <Laptop3DShowcaseSkeleton
+            monogram={monogram}
+            badgeText={badgeText}
+          />
         </div>
       )}
       <div
         ref={mountRef}
-        className={`w-full h-full touch-pan-y transition-opacity duration-500 ${
+        className={`w-full h-full touch-pan-y transition-opacity duration-300 ${
           isSceneReady ? 'opacity-100' : 'opacity-0'
         }`}
         aria-label="Interactive 3D Laptop Showcase"

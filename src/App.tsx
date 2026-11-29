@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
+import React, { Suspense, useEffect, useRef, useState } from 'react';
 import { motion, MotionConfig, useScroll, useTransform } from 'motion/react';
 import {
   ArrowRight,
@@ -35,6 +35,8 @@ import { InteractiveParticleField } from './components/InteractiveParticleField'
 import { NeonCursorEffect } from './components/NeonCursorEffect';
 import { WhatsAppButton } from './components/WhatsAppButton';
 import { ViewportLazyMount } from './components/ViewportLazyMount';
+import { ComponentErrorBoundary } from './components/ComponentErrorBoundary';
+import { lazyWithRetry, NullFallbackComponent } from './utils/lazyWithRetry';
 import {
   HandshakeGraphic,
   ServiceIconGraphic,
@@ -47,36 +49,61 @@ import {
   Laptop3DShowcaseSkeleton,
 } from './components/LoadingSkeletons';
 
-const Hero3DLogo = lazy(() =>
-  import('./components/Hero3DLogo').then((m) => ({ default: m.Hero3DLogo }))
+const Hero3DLogoFallback: React.FC<{ monogram: string }> = ({ monogram }) => (
+  <Hero3DLogoSkeleton monogram={monogram} />
 );
 
-const Laptop3DShowcase = lazy(() =>
-  import('./components/Laptop3DShowcase').then((m) => ({
-    default: m.Laptop3DShowcase,
-  }))
+const Laptop3DShowcaseFallback: React.FC<{
+  monogram: string;
+  badgeText: string;
+}> = ({ monogram, badgeText }) => (
+  <Laptop3DShowcaseSkeleton monogram={monogram} badgeText={badgeText} />
 );
 
-const VisitorChatbot = lazy(() =>
-  import('./components/VisitorChatbot').then((m) => ({
-    default: m.VisitorChatbot,
-  }))
+const Hero3DLogo = lazyWithRetry(
+  () => import('./components/Hero3DLogo').then((m) => ({ default: m.Hero3DLogo })),
+  Hero3DLogoFallback
 );
 
-const IntroModal = lazy(() =>
-  import('./components/Modals').then((m) => ({ default: m.IntroModal }))
+const Laptop3DShowcase = lazyWithRetry(
+  () =>
+    import('./components/Laptop3DShowcase').then((m) => ({
+      default: m.Laptop3DShowcase,
+    })),
+  Laptop3DShowcaseFallback
 );
-const ServiceDetailModal = lazy(() =>
-  import('./components/Modals').then((m) => ({ default: m.ServiceDetailModal }))
+
+const VisitorChatbot = lazyWithRetry(
+  () =>
+    import('./components/VisitorChatbot').then((m) => ({
+      default: m.VisitorChatbot,
+    })),
+  NullFallbackComponent
 );
-const PortfolioModal = lazy(() =>
-  import('./components/Modals').then((m) => ({ default: m.PortfolioModal }))
+
+const IntroModal = lazyWithRetry(
+  () => import('./components/Modals').then((m) => ({ default: m.IntroModal })),
+  NullFallbackComponent
 );
-const AboutModal = lazy(() =>
-  import('./components/Modals').then((m) => ({ default: m.AboutModal }))
+const ServiceDetailModal = lazyWithRetry(
+  () =>
+    import('./components/Modals').then((m) => ({
+      default: m.ServiceDetailModal,
+    })),
+  NullFallbackComponent
 );
-const ContactModal = lazy(() =>
-  import('./components/Modals').then((m) => ({ default: m.ContactModal }))
+const PortfolioModal = lazyWithRetry(
+  () =>
+    import('./components/Modals').then((m) => ({ default: m.PortfolioModal })),
+  NullFallbackComponent
+);
+const AboutModal = lazyWithRetry(
+  () => import('./components/Modals').then((m) => ({ default: m.AboutModal })),
+  NullFallbackComponent
+);
+const ContactModal = lazyWithRetry(
+  () => import('./components/Modals').then((m) => ({ default: m.ContactModal })),
+  NullFallbackComponent
 );
 
 const STORAGE_KEY = 'nj_agency_site_config_v2';
@@ -129,7 +156,9 @@ function mergeSiteConfig(raw: unknown): SiteConfig {
     Array.isArray(parsed.layout?.sections)
       ? parsed.layout.sections.filter(
           (s: SectionLayoutItem) =>
-            s.id !== 'location-map' && s.id !== 'recent-work'
+            Boolean(s && typeof s === 'object' && s.id) &&
+            s.id !== 'location-map' &&
+            s.id !== 'recent-work'
         )
       : [];
   const existingIds = new Set(savedSections.map((s: SectionLayoutItem) => s.id));
@@ -161,47 +190,73 @@ function mergeSiteConfig(raw: unknown): SiteConfig {
     ) ?? DEFAULT_SITE_CONFIG.services.items[4];
 
   const savedServicesItems: ServiceItem[] = Array.isArray(parsed.services?.items)
-    ? parsed.services.items.map((item: ServiceItem) =>
-        item.id === 'srv-graphic-design' ||
-        item.title?.trim().toLowerCase() === 'graphic design'
-          ? {
-              ...videoEditingDefault,
-              imageUrl: item.imageUrl,
-              imageFit: item.imageFit,
-            }
-          : item
-      )
+    ? parsed.services.items
+        .filter((item): item is ServiceItem => Boolean(item && typeof item === 'object'))
+        .map((item: ServiceItem) =>
+          item.id === 'srv-graphic-design' ||
+          item.title?.trim().toLowerCase() === 'graphic design'
+            ? {
+                ...videoEditingDefault,
+                imageUrl: item.imageUrl,
+                imageFit: item.imageFit,
+              }
+            : item
+        )
     : DEFAULT_SITE_CONFIG.services.items;
 
   const savedSpecialties: string[] = Array.isArray(parsed.about?.specialties)
-    ? parsed.about.specialties.map((s: string) =>
-        s.trim().toLowerCase() === 'creative designer' ? 'Video Editor' : s
-      )
+    ? parsed.about.specialties
+        .filter((s): s is string => typeof s === 'string')
+        .map((s: string) =>
+          s.trim().toLowerCase() === 'creative designer' ? 'Video Editor' : s
+        )
     : DEFAULT_SITE_CONFIG.about.specialties;
 
   const savedStats = Array.isArray(parsed.about?.stats)
-    ? parsed.about.stats.map((st) => {
-        if (st.id === 'stat-clients' && st.value === '100+') {
-          return { ...st, value: '8' };
-        }
-        if (st.id === 'stat-rating' && st.value === '4.9/5') {
-          return { ...st, value: '4.0/5' };
-        }
-        if (st.id === 'stat-reach' && st.value === '1M+') {
-          return { ...st, value: '5' };
-        }
-        return st;
-      })
+    ? parsed.about.stats
+        .filter((st) => Boolean(st && typeof st === 'object'))
+        .map((st) => {
+          if (st.id === 'stat-clients' && st.value === '100+') {
+            return { ...st, value: '8' };
+          }
+          if (st.id === 'stat-rating' && st.value === '4.9/5') {
+            return { ...st, value: '4.0/5' };
+          }
+          if (st.id === 'stat-reach' && st.value === '1M+') {
+            return { ...st, value: '5' };
+          }
+          return st;
+        })
     : DEFAULT_SITE_CONFIG.about.stats;
 
   const hasLegacyTestimonials =
     Array.isArray(parsed.testimonials?.items) &&
     parsed.testimonials.items.some(
       (t) =>
-        t.id === 'test-ahmed' ||
-        t.id === 'test-sara' ||
-        t.id === 'test-daniel'
+        t &&
+        (t.id === 'test-ahmed' ||
+          t.id === 'test-sara' ||
+          t.id === 'test-daniel')
     );
+
+  const safePortfolioProjects =
+    Array.isArray(parsed.portfolio?.projects) &&
+    parsed.portfolio.projects.length > 0
+      ? parsed.portfolio.projects.filter((p) => Boolean(p && typeof p === 'object'))
+      : DEFAULT_SITE_CONFIG.portfolio.projects;
+
+  const safeRecentVideos = (
+    Array.isArray(parsed.recentWork?.videos) &&
+    parsed.recentWork.videos.length > 0
+      ? parsed.recentWork.videos.filter((v) => Boolean(v && typeof v === 'object'))
+      : DEFAULT_SITE_CONFIG.recentWork.videos
+  ).map((v) => {
+    const rawUrl = typeof v?.videoUrl === 'string' ? v.videoUrl : '';
+    return {
+      ...v,
+      videoUrl: rawUrl.startsWith('/videos/') ? `.${rawUrl}` : rawUrl,
+    };
+  });
 
   return {
     ...DEFAULT_SITE_CONFIG,
@@ -212,7 +267,18 @@ function mergeSiteConfig(raw: unknown): SiteConfig {
     services: {
       ...DEFAULT_SITE_CONFIG.services,
       ...parsed.services,
-      items: savedServicesItems,
+      items:
+        savedServicesItems.length > 0
+          ? savedServicesItems
+          : DEFAULT_SITE_CONFIG.services.items,
+    },
+    portfolio: {
+      ...DEFAULT_SITE_CONFIG.portfolio,
+      ...parsed.portfolio,
+      projects:
+        safePortfolioProjects.length > 0
+          ? safePortfolioProjects
+          : DEFAULT_SITE_CONFIG.portfolio.projects,
     },
     about: {
       ...DEFAULT_SITE_CONFIG.about,
@@ -223,16 +289,10 @@ function mergeSiteConfig(raw: unknown): SiteConfig {
     recentWork: {
       ...DEFAULT_SITE_CONFIG.recentWork,
       ...parsed.recentWork,
-      videos: (Array.isArray(parsed.recentWork?.videos) &&
-      parsed.recentWork.videos.length > 0
-        ? parsed.recentWork.videos
-        : DEFAULT_SITE_CONFIG.recentWork.videos
-      ).map((v) => ({
-        ...v,
-        videoUrl: v.videoUrl.startsWith('/videos/')
-          ? `.${v.videoUrl}`
-          : v.videoUrl,
-      })),
+      videos:
+        safeRecentVideos.length > 0
+          ? safeRecentVideos
+          : DEFAULT_SITE_CONFIG.recentWork.videos,
     },
     testimonials: hasLegacyTestimonials
       ? DEFAULT_SITE_CONFIG.testimonials
@@ -276,6 +336,7 @@ function mergeSiteConfig(raw: unknown): SiteConfig {
 export default function App() {
   const hasSavedLocalConfigRef = useRef(false);
   const allowServerSyncRef = useRef(false);
+  const skipNextLocalPersistRef = useRef(true);
 
   const [config, setConfig] = useState<SiteConfig>(() => {
     try {
@@ -391,12 +452,16 @@ export default function App() {
         if (hasRemote && loadedConfig) {
           const remoteHydrated = mergeSiteConfig(loadedConfig);
           if (!hasSavedLocalConfigRef.current) {
+            skipNextLocalPersistRef.current = true;
             setConfig(remoteHydrated);
-            try {
-              localStorage.setItem(STORAGE_KEY, JSON.stringify(remoteHydrated));
-            } catch {
-              // Ignore quota errors
-            }
+            window.setTimeout(() => {
+              if (!active) return;
+              try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(remoteHydrated));
+              } catch {
+                // Ignore quota errors
+              }
+            }, 250);
           } else {
             // Hydrate uploaded Recent Work video URLs if local cache had empty slots
             setConfig((prev) => {
@@ -438,17 +503,32 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(config));
-    } catch {
-      // Ignore storage quota errors
+    if (skipNextLocalPersistRef.current) {
+      skipNextLocalPersistRef.current = false;
+      return;
     }
 
-    if (!allowServerSyncRef.current) return;
-    const timer = window.setTimeout(() => {
-      void persistConfigToServer(config);
-    }, 600);
-    return () => window.clearTimeout(timer);
+    const storageTimer = window.setTimeout(() => {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(config));
+      } catch {
+        // Ignore storage quota errors
+      }
+    }, 350);
+
+    let serverTimer: number | undefined;
+    if (allowServerSyncRef.current) {
+      serverTimer = window.setTimeout(() => {
+        void persistConfigToServer(config);
+      }, 600);
+    }
+
+    return () => {
+      window.clearTimeout(storageTimer);
+      if (serverTimer !== undefined) {
+        window.clearTimeout(serverTimer);
+      }
+    };
   }, [config]);
 
   useEffect(() => {
@@ -755,22 +835,28 @@ export default function App() {
                   style={{ y: heroStageY, scale: heroStageScale }}
                   className="lg:col-span-6 relative"
                 >
-                  <ViewportLazyMount
-                    rootMargin="450px"
+                  <ComponentErrorBoundary
                     fallback={
                       <Hero3DLogoSkeleton monogram={config.brand.monogram} />
                     }
                   >
-                    <Hero3DLogo
-                      monogram={config.brand.monogram}
-                      primaryBlue={config.theme.primaryBlue}
-                      primaryPurple={config.theme.primaryPurple}
-                      rotationSpeed={config.theme.rotationSpeed}
-                      glowIntensity={config.theme.glowIntensity}
-                      full3DSpin={config.theme.full3DSpin}
-                      floatIntensity={config.theme.floatIntensity}
-                    />
-                  </ViewportLazyMount>
+                    <ViewportLazyMount
+                      rootMargin="900px"
+                      fallback={
+                        <Hero3DLogoSkeleton monogram={config.brand.monogram} />
+                      }
+                    >
+                      <Hero3DLogo
+                        monogram={config.brand.monogram}
+                        primaryBlue={config.theme.primaryBlue}
+                        primaryPurple={config.theme.primaryPurple}
+                        rotationSpeed={config.theme.rotationSpeed}
+                        glowIntensity={config.theme.glowIntensity}
+                        full3DSpin={config.theme.full3DSpin}
+                        floatIntensity={config.theme.floatIntensity}
+                      />
+                    </ViewportLazyMount>
+                  </ComponentErrorBoundary>
                   <p className="text-center text-xs text-slate-400 mt-1">
                     Drag to spin the 3D {config.brand.monogram} logo
                   </p>
@@ -1124,23 +1210,33 @@ export default function App() {
               <div className="grid grid-cols-1 md:grid-cols-12 gap-8 lg:gap-10 2xl:gap-14 items-center">
                 {/* Left: Interactive 3D Laptop Showcase */}
                 <div className="md:col-span-12 lg:col-span-5">
-                  <ViewportLazyMount
-                    rootMargin="450px"
+                  <ComponentErrorBoundary
                     fallback={
                       <Laptop3DShowcaseSkeleton
                         monogram={config.brand.monogram}
+                        badgeText={config.about.hologramBadgeText}
                       />
                     }
                   >
-                    <Laptop3DShowcase
-                      monogram={config.brand.monogram}
-                      primaryBlue={config.theme.primaryBlue}
-                      primaryPurple={config.theme.primaryPurple}
-                      badgeText={config.about.hologramBadgeText}
-                      rotationSpeed={config.theme.rotationSpeed}
-                      floatIntensity={config.theme.floatIntensity}
-                    />
-                  </ViewportLazyMount>
+                    <ViewportLazyMount
+                      rootMargin="550px"
+                      fallback={
+                        <Laptop3DShowcaseSkeleton
+                          monogram={config.brand.monogram}
+                          badgeText={config.about.hologramBadgeText}
+                        />
+                      }
+                    >
+                      <Laptop3DShowcase
+                        monogram={config.brand.monogram}
+                        primaryBlue={config.theme.primaryBlue}
+                        primaryPurple={config.theme.primaryPurple}
+                        badgeText={config.about.hologramBadgeText}
+                        rotationSpeed={config.theme.rotationSpeed}
+                        floatIntensity={config.theme.floatIntensity}
+                      />
+                    </ViewportLazyMount>
+                  </ComponentErrorBoundary>
                 </div>
 
                 {/* Center: About Me Bio & Specialties */}
@@ -1281,27 +1377,28 @@ export default function App() {
 
       case 'portfolio':
         return (
-          <PortfolioCarouselSection
-            key="portfolio"
-            config={config}
-            onOpenProjectModal={(projectId) =>
-              setPortfolioModalState({ open: true, projectId })
-            }
-            onRequestUgc={() =>
-              setContactModalState({
-                open: true,
-                subject: 'Short Video Production',
-              })
-            }
-            onUpdateRecentWork={async (nextRecentWork) => {
-              const nextConfig: SiteConfig = {
-                ...config,
-                recentWork: nextRecentWork,
-              };
-              setConfig(nextConfig);
-              await persistConfigToServer(nextConfig);
-            }}
-          />
+          <ComponentErrorBoundary key="portfolio" fallback={null}>
+            <PortfolioCarouselSection
+              config={config}
+              onOpenProjectModal={(projectId) =>
+                setPortfolioModalState({ open: true, projectId })
+              }
+              onRequestUgc={() =>
+                setContactModalState({
+                  open: true,
+                  subject: 'Short Video Production',
+                })
+              }
+              onUpdateRecentWork={async (nextRecentWork) => {
+                const nextConfig: SiteConfig = {
+                  ...config,
+                  recentWork: nextRecentWork,
+                };
+                setConfig(nextConfig);
+                await persistConfigToServer(nextConfig);
+              }}
+            />
+          </ComponentErrorBoundary>
         );
 
       case 'recent-work':
@@ -1916,70 +2013,74 @@ export default function App() {
         />
 
         {/* FLOATING AI VISITOR CHATBOT */}
-        <Suspense fallback={null}>
-          <VisitorChatbot
-            config={config}
-            hasBottomRightControls={false}
-            onOpenContact={(subject) =>
-              setContactModalState({ open: true, subject: subject || '' })
-            }
-          />
-        </Suspense>
+        <ComponentErrorBoundary fallback={null}>
+          <Suspense fallback={null}>
+            <VisitorChatbot
+              config={config}
+              hasBottomRightControls={false}
+              onOpenContact={(subject) =>
+                setContactModalState({ open: true, subject: subject || '' })
+              }
+            />
+          </Suspense>
+        </ComponentErrorBoundary>
 
         {/* INTERACTIVE MODALS */}
-        <Suspense fallback={null}>
-          {introOpen && (
-            <IntroModal
-              config={config}
-              onClose={() => setIntroOpen(false)}
-              onBookCall={() => setContactModalState({ open: true, subject: '' })}
-            />
-          )}
+        <ComponentErrorBoundary fallback={null}>
+          <Suspense fallback={null}>
+            {introOpen && (
+              <IntroModal
+                config={config}
+                onClose={() => setIntroOpen(false)}
+                onBookCall={() => setContactModalState({ open: true, subject: '' })}
+              />
+            )}
 
-          {selectedService && (
-            <ServiceDetailModal
-              service={
-                config.services.items.find((s) => s.id === selectedService.id) ??
-                selectedService
-              }
-              onClose={() => setSelectedService(null)}
-              onInquire={(srvTitle) =>
-                setContactModalState({ open: true, subject: srvTitle })
-              }
-            />
-          )}
+            {selectedService && (
+              <ServiceDetailModal
+                service={
+                  config.services.items.find((s) => s.id === selectedService.id) ??
+                  selectedService
+                }
+                onClose={() => setSelectedService(null)}
+                onInquire={(srvTitle) =>
+                  setContactModalState({ open: true, subject: srvTitle })
+                }
+              />
+            )}
 
-          {portfolioModalState.open && (
-            <PortfolioModal
-              projects={config.portfolio.projects}
-              ugcVideos={config.recentWork.videos}
-              initialProjectId={portfolioModalState.projectId}
-              monogram={config.brand.monogram}
-              onClose={() =>
-                setPortfolioModalState({ open: false, projectId: null })
-              }
-              onInquire={(projTitle) =>
-                setContactModalState({ open: true, subject: projTitle })
-              }
-            />
-          )}
+            {portfolioModalState.open && (
+              <PortfolioModal
+                projects={config.portfolio.projects}
+                ugcVideos={config.recentWork.videos}
+                initialProjectId={portfolioModalState.projectId}
+                monogram={config.brand.monogram}
+                onClose={() =>
+                  setPortfolioModalState({ open: false, projectId: null })
+                }
+                onInquire={(projTitle) =>
+                  setContactModalState({ open: true, subject: projTitle })
+                }
+              />
+            )}
 
-          {aboutModalOpen && (
-            <AboutModal
-              config={config}
-              onClose={() => setAboutModalOpen(false)}
-              onContact={() => setContactModalState({ open: true, subject: '' })}
-            />
-          )}
+            {aboutModalOpen && (
+              <AboutModal
+                config={config}
+                onClose={() => setAboutModalOpen(false)}
+                onContact={() => setContactModalState({ open: true, subject: '' })}
+              />
+            )}
 
-          {contactModalState.open && (
-            <ContactModal
-              config={config}
-              defaultSubject={contactModalState.subject}
-              onClose={() => setContactModalState({ open: false, subject: '' })}
-            />
-          )}
-        </Suspense>
+            {contactModalState.open && (
+              <ContactModal
+                config={config}
+                defaultSubject={contactModalState.subject}
+                onClose={() => setContactModalState({ open: false, subject: '' })}
+              />
+            )}
+          </Suspense>
+        </ComponentErrorBoundary>
       </div>
     </MotionConfig>
   );

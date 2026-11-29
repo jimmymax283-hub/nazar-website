@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ArrowRight,
   Check,
@@ -21,10 +21,6 @@ import {
 import { getLocalVideoObjectUrl } from '../utils/videoStorage';
 import { PortfolioSceneGraphic, ServiceIconGraphic } from './VisualGraphics';
 import { NJEmblem } from './NJEmblem';
-import {
-  CarouselCardSkeleton,
-  CarouselStageSkeleton,
-} from './LoadingSkeletons';
 import skincarePoster from '../assets/images/ugc_skincare_reel_1795904466076.jpg';
 import techPoster from '../assets/images/ugc_tech_unboxing_1795904466502.jpg';
 
@@ -318,29 +314,11 @@ const ModalVideoPlayer: React.FC<{ video: RecentWorkVideo }> = ({ video }) => {
   const embedUrl = rawUrl ? getModalEmbedUrl(rawUrl) : null;
   const resolvedSrc = useModalResolvedVideoSrc(embedUrl ? '' : rawUrl);
   const posterSrc = MODAL_POSTER_MAP[video.posterKey] || skincarePoster;
-  const videoRef = useRef<HTMLVideoElement | null>(null);
-  const imgRef = useRef<HTMLImageElement | null>(null);
-  const [isReady, setIsReady] = useState(false);
   const [isBuffering, setIsBuffering] = useState(false);
-
-  useEffect(() => {
-    setIsReady(false);
-    setIsBuffering(false);
-    if (!embedUrl && resolvedSrc && videoRef.current && videoRef.current.readyState >= 2) {
-      setIsReady(true);
-    } else if (!embedUrl && !resolvedSrc && imgRef.current?.complete && imgRef.current.naturalWidth > 0) {
-      setIsReady(true);
-    }
-  }, [embedUrl, resolvedSrc, posterSrc]);
 
   return (
     <div className="relative w-full h-full">
-      <CarouselStageSkeleton
-        className={`z-10 pointer-events-none transition-opacity duration-500 ${
-          isReady ? 'opacity-0' : 'opacity-100'
-        }`}
-      />
-      {isReady && isBuffering && (
+      {isBuffering && (
         <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center bg-black/25">
           <Loader2 className="w-7 h-7 text-violet-300 animate-spin" />
         </div>
@@ -350,49 +328,31 @@ const ModalVideoPlayer: React.FC<{ video: RecentWorkVideo }> = ({ video }) => {
         <iframe
           src={embedUrl}
           title={video.title}
-          onLoad={() => setIsReady(true)}
           allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"
           allowFullScreen
-          className={`w-full h-full border-0 transition-opacity duration-500 ${
-            isReady ? 'opacity-100' : 'opacity-0'
-          }`}
+          className="w-full h-full border-0"
         />
       ) : resolvedSrc ? (
         <video
-          ref={videoRef}
           src={resolvedSrc}
+          poster={posterSrc}
           controls
           autoPlay
           playsInline
-          onLoadedData={() => {
-            setIsReady(true);
-            setIsBuffering(false);
-          }}
-          onCanPlay={() => {
-            setIsReady(true);
-            setIsBuffering(false);
-          }}
+          preload="auto"
+          onLoadedData={() => setIsBuffering(false)}
+          onCanPlay={() => setIsBuffering(false)}
           onWaiting={() => setIsBuffering(true)}
           onPlaying={() => setIsBuffering(false)}
-          onError={() => {
-            setIsReady(true);
-            setIsBuffering(false);
-          }}
-          className={`w-full h-full object-contain bg-black transition-opacity duration-500 ${
-            isReady ? 'opacity-100' : 'opacity-0'
-          }`}
+          onError={() => setIsBuffering(false)}
+          className="w-full h-full object-contain bg-black"
         />
       ) : (
         <img
-          ref={imgRef}
           src={posterSrc}
           alt={video.title}
           referrerPolicy="no-referrer"
-          onLoad={() => setIsReady(true)}
-          onError={() => setIsReady(true)}
-          className={`w-full h-full object-cover transition-opacity duration-500 ${
-            isReady ? 'opacity-100' : 'opacity-0'
-          }`}
+          className="w-full h-full object-cover"
         />
       )}
     </div>
@@ -404,56 +364,24 @@ const ModalVideoCardThumb: React.FC<{ video: RecentWorkVideo }> = ({ video }) =>
   const embedUrl = rawUrl ? getModalEmbedUrl(rawUrl) : null;
   const resolvedSrc = useModalResolvedVideoSrc(embedUrl ? '' : rawUrl);
   const posterSrc = MODAL_POSTER_MAP[video.posterKey] || skincarePoster;
-  const videoRef = useRef<HTMLVideoElement | null>(null);
-  const imgRef = useRef<HTMLImageElement | null>(null);
-  const [isReady, setIsReady] = useState(false);
-
-  useEffect(() => {
-    if (resolvedSrc && !embedUrl) {
-      if (videoRef.current && videoRef.current.readyState >= 2) {
-        setIsReady(true);
-      } else {
-        setIsReady(false);
-      }
-    } else if (imgRef.current?.complete && imgRef.current.naturalWidth > 0) {
-      setIsReady(true);
-    } else {
-      setIsReady(false);
-    }
-  }, [embedUrl, resolvedSrc, posterSrc]);
 
   return (
     <div className="relative w-full h-44 bg-[#070416]">
-      <CarouselCardSkeleton
-        className={`z-10 pointer-events-none transition-opacity duration-500 ${
-          isReady ? 'opacity-0' : 'opacity-100'
-        }`}
-      />
       {resolvedSrc && !embedUrl ? (
         <video
-          ref={videoRef}
           src={resolvedSrc.includes('#') ? resolvedSrc : `${resolvedSrc}#t=0.05`}
+          poster={posterSrc}
           muted
           playsInline
           preload="metadata"
-          onLoadedData={() => setIsReady(true)}
-          onCanPlay={() => setIsReady(true)}
-          onError={() => setIsReady(true)}
-          className={`w-full h-44 object-cover bg-[#070416] transition-opacity duration-500 ${
-            isReady ? 'opacity-100' : 'opacity-0'
-          }`}
+          className="w-full h-44 object-cover bg-[#070416]"
         />
       ) : (
         <img
-          ref={imgRef}
           src={posterSrc}
           alt={video.title}
           referrerPolicy="no-referrer"
-          onLoad={() => setIsReady(true)}
-          onError={() => setIsReady(true)}
-          className={`w-full h-44 object-cover transition-opacity duration-500 ${
-            isReady ? 'opacity-100' : 'opacity-0'
-          }`}
+          className="w-full h-44 object-cover"
         />
       )}
     </div>

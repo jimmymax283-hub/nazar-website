@@ -29,10 +29,6 @@ import {
   uploadUgcVideoFile,
 } from '../utils/videoStorage';
 import { PortfolioSceneGraphic } from './VisualGraphics';
-import {
-  CarouselCardSkeleton,
-  CarouselStageSkeleton,
-} from './LoadingSkeletons';
 import skincarePoster from '../assets/images/ugc_skincare_reel_1795904466076.jpg';
 import techPoster from '../assets/images/ugc_tech_unboxing_1795904466502.jpg';
 
@@ -144,20 +140,7 @@ const TheaterVideoModal: React.FC<{
   const embedUrl = rawUrl ? getEmbedUrl(rawUrl) : null;
   const resolvedSrc = useResolvedVideoSrc(embedUrl ? '' : rawUrl);
   const posterSrc = POSTER_MAP[video.posterKey] || skincarePoster;
-  const videoRef = useRef<HTMLVideoElement | null>(null);
-  const imgRef = useRef<HTMLImageElement | null>(null);
-  const [isReady, setIsReady] = useState(false);
   const [isBuffering, setIsBuffering] = useState(false);
-
-  useEffect(() => {
-    setIsReady(false);
-    setIsBuffering(false);
-    if (!embedUrl && resolvedSrc && videoRef.current && videoRef.current.readyState >= 2) {
-      setIsReady(true);
-    } else if (!embedUrl && !resolvedSrc && imgRef.current?.complete) {
-      setIsReady(true);
-    }
-  }, [embedUrl, resolvedSrc, posterSrc]);
 
   return (
     <div
@@ -191,13 +174,7 @@ const TheaterVideoModal: React.FC<{
         </div>
 
         <div className="relative w-full aspect-video max-h-[75vh] mx-auto rounded-xl overflow-hidden bg-[#060312] border border-white/10">
-          <CarouselStageSkeleton
-            className={`z-10 pointer-events-none transition-opacity duration-500 ${
-              isReady ? 'opacity-0' : 'opacity-100'
-            }`}
-          />
-
-          {isReady && isBuffering && (
+          {isBuffering && (
             <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center bg-black/25">
               <Loader2 className="w-7 h-7 text-violet-300 animate-spin" />
             </div>
@@ -207,50 +184,32 @@ const TheaterVideoModal: React.FC<{
             <iframe
               src={embedUrl}
               title={video.title}
-              onLoad={() => setIsReady(true)}
               allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"
               allowFullScreen
-              className={`w-full h-full border-0 transition-opacity duration-500 ${
-                isReady ? 'opacity-100' : 'opacity-0'
-              }`}
+              className="w-full h-full border-0"
             />
           ) : resolvedSrc ? (
             <video
-              ref={videoRef}
               src={resolvedSrc}
+              poster={posterSrc}
               controls
               autoPlay
               playsInline
-              onLoadedData={() => {
-                setIsReady(true);
-                setIsBuffering(false);
-              }}
-              onCanPlay={() => {
-                setIsReady(true);
-                setIsBuffering(false);
-              }}
+              preload="auto"
+              onLoadedData={() => setIsBuffering(false)}
+              onCanPlay={() => setIsBuffering(false)}
               onWaiting={() => setIsBuffering(true)}
               onPlaying={() => setIsBuffering(false)}
-              onError={() => {
-                setIsReady(true);
-                setIsBuffering(false);
-              }}
-              className={`w-full h-full object-contain bg-black transition-opacity duration-500 ${
-                isReady ? 'opacity-100' : 'opacity-0'
-              }`}
+              onError={() => setIsBuffering(false)}
+              className="w-full h-full object-contain bg-black"
             />
           ) : (
             <div className="relative w-full h-full">
               <img
-                ref={imgRef}
                 src={posterSrc}
                 alt={video.title}
                 referrerPolicy="no-referrer"
-                onLoad={() => setIsReady(true)}
-                onError={() => setIsReady(true)}
-                className={`w-full h-full object-cover transition-opacity duration-500 ${
-                  isReady ? 'opacity-100' : 'opacity-0'
-                }`}
+                className="w-full h-full object-cover"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent flex flex-col justify-end p-4">
                 <p className="text-xs text-slate-200 leading-relaxed">
@@ -599,45 +558,15 @@ const ActiveProjectStageMedia: React.FC<{
   imageUrl: string;
   title: string;
 }> = ({ imageUrl, title }) => {
-  const imgRef = useRef<HTMLImageElement | null>(null);
-  const [isLoaded, setIsLoaded] = useState(false);
-
-  useEffect(() => {
-    if (imgRef.current?.complete && imgRef.current.naturalWidth > 0) {
-      setIsLoaded(true);
-    } else {
-      setIsLoaded(false);
-    }
-  }, [imageUrl]);
-
   return (
-    <div className="relative w-full h-full bg-[#070416]">
-      <CarouselStageSkeleton
-        className={`z-10 pointer-events-none transition-opacity duration-500 ${
-          isLoaded ? 'opacity-0' : 'opacity-100'
-        }`}
-      />
-      {/* Ambient full backdrop so nothing looks empty */}
+    <div className="relative w-full h-full bg-[radial-gradient(circle_at_64%_42%,rgba(124,58,237,0.22),rgba(7,4,22,0.98)_74%)]">
+      {/* Crisp uncropped visual positioned cleanly with zero GPU blur lag */}
       <img
-        src={imageUrl}
-        alt=""
-        aria-hidden="true"
-        referrerPolicy="no-referrer"
-        className={`absolute inset-0 w-full h-full object-cover blur-md scale-110 transition-opacity duration-500 ${
-          isLoaded ? 'opacity-35' : 'opacity-0'
-        }`}
-      />
-      {/* Crisp uncropped visual positioned cleanly */}
-      <img
-        ref={imgRef}
         src={imageUrl}
         alt={title}
+        decoding="async"
         referrerPolicy="no-referrer"
-        onLoad={() => setIsLoaded(true)}
-        onError={() => setIsLoaded(true)}
-        className={`relative w-full h-full object-contain lg:object-right lg:pr-8 transition-opacity duration-500 ${
-          isLoaded ? 'opacity-90' : 'opacity-0'
-        }`}
+        className="relative w-full h-full object-contain lg:object-right lg:pr-8 opacity-95"
       />
     </div>
   );
@@ -650,28 +579,15 @@ const ActiveVideoBackground: React.FC<{
   onEndedOrError: () => void;
 }> = ({ video, isPlaying, isMuted, onEndedOrError }) => {
   const videoRef = useRef<HTMLVideoElement | null>(null);
-  const imgRef = useRef<HTMLImageElement | null>(null);
   const rawUrl = video.videoUrl.trim();
   const embedUrl = rawUrl ? getEmbedUrl(rawUrl) : null;
   const resolvedSrc = useResolvedVideoSrc(embedUrl ? '' : rawUrl);
   const posterSrc = POSTER_MAP[video.posterKey] || skincarePoster;
-  const [isMediaReady, setIsMediaReady] = useState(false);
   const [isBuffering, setIsBuffering] = useState(false);
 
   useEffect(() => {
     setIsBuffering(false);
-    if (!embedUrl && resolvedSrc) {
-      if (videoRef.current && videoRef.current.readyState >= 2) {
-        setIsMediaReady(true);
-      } else {
-        setIsMediaReady(false);
-      }
-    } else if (imgRef.current?.complete && imgRef.current.naturalWidth > 0) {
-      setIsMediaReady(true);
-    } else {
-      setIsMediaReady(false);
-    }
-  }, [embedUrl, resolvedSrc, posterSrc]);
+  }, [resolvedSrc]);
 
   useEffect(() => {
     const el = videoRef.current;
@@ -693,20 +609,10 @@ const ActiveVideoBackground: React.FC<{
   if (embedUrl) {
     return (
       <div className="absolute inset-0 bg-[#070416]">
-        <CarouselStageSkeleton
-          className={`z-10 pointer-events-none transition-opacity duration-500 ${
-            isMediaReady ? 'opacity-0' : 'opacity-100'
-          }`}
-        />
         <img
-          ref={imgRef}
           src={posterSrc}
           alt={video.title}
-          onLoad={() => setIsMediaReady(true)}
-          onError={() => setIsMediaReady(true)}
-          className={`w-full h-full object-cover transition-opacity duration-500 ${
-            isMediaReady ? 'opacity-55' : 'opacity-0'
-          }`}
+          className="w-full h-full object-cover opacity-60"
         />
       </div>
     );
@@ -715,12 +621,7 @@ const ActiveVideoBackground: React.FC<{
   if (resolvedSrc) {
     return (
       <div className="absolute inset-0 bg-[radial-gradient(circle_at_62%_42%,rgba(124,58,237,0.22),rgba(6,3,18,0.98)_74%)] flex items-center justify-center">
-        <CarouselStageSkeleton
-          className={`z-10 pointer-events-none transition-opacity duration-500 ${
-            isMediaReady ? 'opacity-0' : 'opacity-100'
-          }`}
-        />
-        {isMediaReady && isBuffering && isPlaying && (
+        {isBuffering && isPlaying && (
           <div className="pointer-events-none absolute right-6 top-6 z-20 rounded-full bg-black/55 border border-white/15 p-2">
             <Loader2 className="w-4 h-4 text-violet-300 animate-spin" />
           </div>
@@ -728,28 +629,20 @@ const ActiveVideoBackground: React.FC<{
         <video
           ref={videoRef}
           src={withFirstFrameHint(resolvedSrc)}
+          poster={posterSrc}
           muted={isMuted}
           playsInline
           loop
-          preload="metadata"
-          onLoadedData={() => {
-            setIsMediaReady(true);
-            setIsBuffering(false);
-          }}
-          onCanPlay={() => {
-            setIsMediaReady(true);
-            setIsBuffering(false);
-          }}
+          preload="auto"
+          onLoadedData={() => setIsBuffering(false)}
+          onCanPlay={() => setIsBuffering(false)}
           onWaiting={() => setIsBuffering(true)}
           onPlaying={() => setIsBuffering(false)}
           onError={() => {
-            setIsMediaReady(true);
             setIsBuffering(false);
             onEndedOrError();
           }}
-          className={`w-full h-full object-contain lg:object-right lg:pr-10 transition-opacity duration-500 ${
-            isMediaReady ? 'opacity-100' : 'opacity-0'
-          }`}
+          className="w-full h-full object-contain lg:object-right lg:pr-10"
         />
       </div>
     );
@@ -757,20 +650,10 @@ const ActiveVideoBackground: React.FC<{
 
   return (
     <div className="relative w-full h-full bg-[#070416]">
-      <CarouselStageSkeleton
-        className={`z-10 pointer-events-none transition-opacity duration-500 ${
-          isMediaReady ? 'opacity-0' : 'opacity-100'
-        }`}
-      />
       <img
-        ref={imgRef}
         src={posterSrc}
         alt={video.title}
-        onLoad={() => setIsMediaReady(true)}
-        onError={() => setIsMediaReady(true)}
-        className={`w-full h-full object-cover transition-opacity duration-500 ${
-          isMediaReady ? 'opacity-100' : 'opacity-0'
-        }`}
+        className="w-full h-full object-cover"
       />
     </div>
   );
@@ -785,59 +668,26 @@ const SlideThumbnailCard: React.FC<{
     slide.kind === 'ugc-video' ? slide.video.videoUrl.trim() : '';
   const embedUrl = videoUrl ? getEmbedUrl(videoUrl) : null;
   const resolvedVideoSrc = useResolvedVideoSrc(embedUrl ? '' : videoUrl);
-  const imgRef = useRef<HTMLImageElement | null>(null);
-  const videoRef = useRef<HTMLVideoElement | null>(null);
-  const usesGraphicOnly = slide.kind === 'project' && !slide.project.imageUrl;
-  const [isThumbReady, setIsThumbReady] = useState(usesGraphicOnly);
-
-  useEffect(() => {
-    if (usesGraphicOnly) {
-      setIsThumbReady(true);
-      return;
-    }
-    if (slide.kind === 'ugc-video' && resolvedVideoSrc && !embedUrl) {
-      if (videoRef.current && videoRef.current.readyState >= 2) {
-        setIsThumbReady(true);
-      } else {
-        setIsThumbReady(false);
-      }
-    } else if (imgRef.current?.complete && imgRef.current.naturalWidth > 0) {
-      setIsThumbReady(true);
-    } else {
-      setIsThumbReady(false);
-    }
-  }, [slide.id, slide.kind, usesGraphicOnly, resolvedVideoSrc, embedUrl]);
+  const posterSrc =
+    slide.kind === 'ugc-video'
+      ? POSTER_MAP[slide.video.posterKey] || skincarePoster
+      : '';
 
   return (
-    <motion.button
-      layout
+    <button
       type="button"
       onClick={onSelect}
-      transition={{ duration: 0.55, ease: SECTION_EASE }}
-      className="relative w-[138px] sm:w-[162px] lg:w-[174px] h-[196px] sm:h-[228px] lg:h-[248px] rounded-2xl overflow-hidden shrink-0 border border-white/20 hover:border-violet-400/80 shadow-[0_18px_45px_rgba(0,0,0,0.72)] group text-left bg-[#0b0720] focus-visible:outline-2 focus-visible:outline-violet-400"
+      className="relative w-[138px] sm:w-[162px] lg:w-[174px] h-[196px] sm:h-[228px] lg:h-[248px] rounded-2xl overflow-hidden shrink-0 border border-white/20 hover:border-violet-400/80 shadow-[0_18px_45px_rgba(0,0,0,0.72)] group text-left bg-[#0b0720] transition-all duration-300 hover:-translate-y-1 focus-visible:outline-2 focus-visible:outline-violet-400"
     >
-      {!usesGraphicOnly && (
-        <CarouselCardSkeleton
-          className={`z-10 pointer-events-none transition-opacity duration-500 ${
-            isThumbReady ? 'opacity-0' : 'opacity-100'
-          }`}
-        />
-      )}
-
       {slide.kind === 'project' ? (
         slide.project.imageUrl ? (
           <img
-            ref={imgRef}
             src={slide.project.imageUrl}
             alt={slide.title}
             loading="lazy"
             decoding="async"
             referrerPolicy="no-referrer"
-            onLoad={() => setIsThumbReady(true)}
-            onError={() => setIsThumbReady(true)}
-            className={`w-full h-full object-cover transition-[transform,opacity] duration-500 group-hover:scale-105 ${
-              isThumbReady ? 'opacity-100' : 'opacity-0'
-            }`}
+            className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
           />
         ) : (
           <div className="w-full h-full">
@@ -849,30 +699,20 @@ const SlideThumbnailCard: React.FC<{
         )
       ) : resolvedVideoSrc && !embedUrl ? (
         <video
-          ref={videoRef}
           src={withFirstFrameHint(resolvedVideoSrc)}
+          poster={posterSrc}
           muted
           playsInline
           preload="metadata"
-          onLoadedData={() => setIsThumbReady(true)}
-          onCanPlay={() => setIsThumbReady(true)}
-          onError={() => setIsThumbReady(true)}
-          className={`w-full h-full object-cover transition-[transform,opacity] duration-500 group-hover:scale-105 ${
-            isThumbReady ? 'opacity-100' : 'opacity-0'
-          }`}
+          className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
         />
       ) : (
         <img
-          ref={imgRef}
-          src={POSTER_MAP[slide.video.posterKey] || skincarePoster}
+          src={posterSrc}
           alt={slide.title}
           loading="lazy"
           decoding="async"
-          onLoad={() => setIsThumbReady(true)}
-          onError={() => setIsThumbReady(true)}
-          className={`w-full h-full object-cover transition-[transform,opacity] duration-500 group-hover:scale-105 ${
-            isThumbReady ? 'opacity-100' : 'opacity-0'
-          }`}
+          className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
         />
       )}
 
@@ -894,7 +734,7 @@ const SlideThumbnailCard: React.FC<{
           {slide.title}
         </h4>
       </div>
-    </motion.button>
+    </button>
   );
 };
 
@@ -1113,10 +953,10 @@ export const PortfolioCarouselSection: React.FC<{
             <AnimatePresence mode="sync">
               <motion.div
                 key={activeSlide.id}
-                initial={{ opacity: 0, scale: 1.08 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.98 }}
-                transition={{ duration: 0.65, ease: SECTION_EASE }}
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.35, ease: SECTION_EASE }}
                 className="absolute inset-0"
               >
                 {activeSlide.kind === 'project' ? (

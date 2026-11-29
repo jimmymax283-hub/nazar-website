@@ -103,72 +103,74 @@ export function createEmblemTexture(
 
   if (variant === 'sphere') {
     // 2:1 equirectangular canvas with emblem on front (u=0.25) and back (u=0.75) for clean 360° 3D rotation
-    const w = 2048;
-    const h = 1024;
+    const w = 1024;
+    const h = 512;
     canvas.width = w;
     canvas.height = h;
-    const ctx = canvas.getContext('2d')!;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      const bg = ctx.createLinearGradient(0, 0, 0, h);
+      bg.addColorStop(0, '#070418');
+      bg.addColorStop(0.5, '#140e38');
+      bg.addColorStop(1, '#04020d');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, w, h);
 
-    const bg = ctx.createLinearGradient(0, 0, 0, h);
-    bg.addColorStop(0, '#070418');
-    bg.addColorStop(0.5, '#140e38');
-    bg.addColorStop(1, '#04020d');
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, w, h);
+      // Subtle futuristic latitude/longitude lines across sphere
+      ctx.strokeStyle = 'rgba(139, 92, 246, 0.16)';
+      ctx.lineWidth = 1.5;
+      for (let y = 80; y < h; y += 70) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(w, y);
+        ctx.stroke();
+      }
+      for (let x = 0; x < w; x += 128) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, h);
+        ctx.stroke();
+      }
 
-    // Subtle futuristic latitude/longitude lines across sphere
-    ctx.strokeStyle = 'rgba(139, 92, 246, 0.16)';
-    ctx.lineWidth = 2;
-    for (let y = 160; y < h; y += 140) {
-      ctx.beginPath();
-      ctx.moveTo(0, y);
-      ctx.lineTo(w, y);
-      ctx.stroke();
-    }
-    for (let x = 0; x < w; x += 256) {
-      ctx.beginPath();
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x, h);
-      ctx.stroke();
-    }
+      // Dual radial glow spots + dual emblems so 360 spin always shows crisp logo
+      for (const cx of [256, 768]) {
+        const aura = ctx.createRadialGradient(cx, 256, 15, cx, 256, 180);
+        aura.addColorStop(0, `${primaryPurple}55`);
+        aura.addColorStop(0.55, `${primaryBlue}22`);
+        aura.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = aura;
+        ctx.fillRect(cx - 200, 50, 400, 412);
 
-    // Dual radial glow spots + dual emblems so 360 spin always shows crisp logo
-    for (const cx of [512, 1536]) {
-      const aura = ctx.createRadialGradient(cx, 512, 30, cx, 512, 360);
-      aura.addColorStop(0, `${primaryPurple}55`);
-      aura.addColorStop(0.55, `${primaryBlue}22`);
-      aura.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = aura;
-      ctx.fillRect(cx - 400, 100, 800, 824);
-
-      drawEmblemMark(ctx, cx, 520, 0.92, monogram, primaryBlue, primaryPurple);
+        drawEmblemMark(ctx, cx, 260, 0.46, monogram, primaryBlue, primaryPurple);
+      }
     }
   } else {
-    const size = 1024;
+    const size = 512;
     canvas.width = size;
     canvas.height = size;
-    const ctx = canvas.getContext('2d')!;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      const screenBg = ctx.createLinearGradient(0, 0, size, size);
+      screenBg.addColorStop(0, '#070416');
+      screenBg.addColorStop(0.5, '#130b33');
+      screenBg.addColorStop(1, '#08051a');
+      ctx.fillStyle = screenBg;
+      ctx.fillRect(0, 0, size, size);
 
-    const screenBg = ctx.createLinearGradient(0, 0, size, size);
-    screenBg.addColorStop(0, '#070416');
-    screenBg.addColorStop(0.5, '#130b33');
-    screenBg.addColorStop(1, '#08051a');
-    ctx.fillStyle = screenBg;
-    ctx.fillRect(0, 0, size, size);
+      const aura = ctx.createRadialGradient(256, 250, 10, 256, 250, 190);
+      aura.addColorStop(0, `${primaryPurple}66`);
+      aura.addColorStop(0.5, `${primaryBlue}26`);
+      aura.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = aura;
+      ctx.fillRect(0, 0, size, size);
 
-    const aura = ctx.createRadialGradient(512, 500, 20, 512, 500, 380);
-    aura.addColorStop(0, `${primaryPurple}66`);
-    aura.addColorStop(0.5, `${primaryBlue}26`);
-    aura.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = aura;
-    ctx.fillRect(0, 0, size, size);
-
-    drawEmblemMark(ctx, 512, 530, 1.0, monogram, primaryBlue, primaryPurple);
+      drawEmblemMark(ctx, 256, 265, 0.5, monogram, primaryBlue, primaryPurple);
+    }
   }
 
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = maxAnisotropy;
+  texture.anisotropy = Math.min(4, maxAnisotropy || 1);
   texture.needsUpdate = true;
   return texture;
 }
@@ -183,109 +185,113 @@ export function createHoloCardTexture(
   const canvas = document.createElement('canvas');
   canvas.width = 512;
   canvas.height = kind === 'badge' ? 256 : 512;
-  const ctx = canvas.getContext('2d')!;
-  const w = canvas.width;
-  const h = canvas.height;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    const w = canvas.width;
+    const h = canvas.height;
 
-  const bg = ctx.createLinearGradient(0, 0, w, h);
-  bg.addColorStop(0, '#1b1444');
-  bg.addColorStop(1, '#09061a');
-  ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, w, h);
+    const bg = ctx.createLinearGradient(0, 0, w, h);
+    bg.addColorStop(0, '#1b1444');
+    bg.addColorStop(1, '#09061a');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, w, h);
 
-  ctx.strokeStyle = primaryPurple;
-  ctx.lineWidth = 10;
-  ctx.strokeRect(12, 12, w - 24, h - 24);
-
-  if (kind === 'chart') {
-    const bars = [120, 175, 240, 320];
-    const barGrad = ctx.createLinearGradient(0, 420, 0, 110);
-    barGrad.addColorStop(0, primaryPurple);
-    barGrad.addColorStop(1, primaryBlue);
-    ctx.fillStyle = barGrad;
-    ctx.shadowColor = primaryBlue;
-    ctx.shadowBlur = 18;
-    bars.forEach((bh, idx) => {
-      const bx = 86 + idx * 92;
-      const by = 410 - bh;
-      ctx.fillRect(bx, by, 56, bh);
-    });
-    ctx.strokeStyle = '#93c5fd';
-    ctx.lineWidth = 12;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(82, 270);
-    ctx.lineTo(220, 185);
-    ctx.lineTo(300, 210);
-    ctx.lineTo(415, 92);
-    ctx.stroke();
-  } else if (kind === 'target') {
-    const cx = w / 2;
-    const cy = h / 2;
-    ctx.shadowColor = primaryPurple;
-    ctx.shadowBlur = 24;
-    for (const [r, col] of [
-      [175, primaryPurple],
-      [125, '#e2e8f0'],
-      [78, primaryBlue],
-      [34, '#f8fafc'],
-    ] as const) {
-      ctx.beginPath();
-      ctx.arc(cx, cy, r, 0, Math.PI * 2);
-      ctx.fillStyle = col;
-      ctx.fill();
-    }
-    ctx.strokeStyle = '#c4b5fd';
-    ctx.lineWidth = 14;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(cx + 150, cy - 150);
-    ctx.lineTo(cx + 10, cy - 10);
-    ctx.stroke();
-  } else {
-    ctx.shadowColor = primaryPurple;
-    ctx.shadowBlur = 16;
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '700 54px "Space Grotesk", sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    const words = label.split(' ');
-    if (words.length >= 2) {
-      ctx.fillText(words[0], w / 2 - 20, h / 2 - 34);
-      ctx.fillStyle = '#c4b5fd';
-      ctx.fillText(words.slice(1).join(' '), w / 2 - 20, h / 2 + 34);
-    } else {
-      ctx.fillText(label, w / 2, h / 2);
-    }
-    ctx.strokeStyle = primaryBlue;
+    ctx.strokeStyle = primaryPurple;
     ctx.lineWidth = 10;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(w - 110, h / 2 + 32);
-    ctx.lineTo(w - 75, h / 2 + 6);
-    ctx.lineTo(w - 58, h / 2 + 16);
-    ctx.lineTo(w - 34, h / 2 - 18);
-    ctx.stroke();
+    ctx.strokeRect(12, 12, w - 24, h - 24);
+
+    if (kind === 'chart') {
+      const bars = [120, 175, 240, 320];
+      const barGrad = ctx.createLinearGradient(0, 420, 0, 110);
+      barGrad.addColorStop(0, primaryPurple);
+      barGrad.addColorStop(1, primaryBlue);
+      ctx.fillStyle = barGrad;
+      ctx.shadowColor = primaryBlue;
+      ctx.shadowBlur = 18;
+      bars.forEach((bh, idx) => {
+        const bx = 86 + idx * 92;
+        const by = 410 - bh;
+        ctx.fillRect(bx, by, 56, bh);
+      });
+      ctx.strokeStyle = '#93c5fd';
+      ctx.lineWidth = 12;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(82, 270);
+      ctx.lineTo(220, 185);
+      ctx.lineTo(300, 210);
+      ctx.lineTo(415, 92);
+      ctx.stroke();
+    } else if (kind === 'target') {
+      const cx = w / 2;
+      const cy = h / 2;
+      ctx.shadowColor = primaryPurple;
+      ctx.shadowBlur = 24;
+      for (const [r, col] of [
+        [175, primaryPurple],
+        [125, '#e2e8f0'],
+        [78, primaryBlue],
+        [34, '#f8fafc'],
+      ] as const) {
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.fillStyle = col;
+        ctx.fill();
+      }
+      ctx.strokeStyle = '#c4b5fd';
+      ctx.lineWidth = 14;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(cx + 150, cy - 150);
+      ctx.lineTo(cx + 10, cy - 10);
+      ctx.stroke();
+    } else {
+      ctx.shadowColor = primaryPurple;
+      ctx.shadowBlur = 16;
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '700 54px "Space Grotesk", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      const words = label.split(' ');
+      if (words.length >= 2) {
+        ctx.fillText(words[0], w / 2 - 20, h / 2 - 34);
+        ctx.fillStyle = '#c4b5fd';
+        ctx.fillText(words.slice(1).join(' '), w / 2 - 20, h / 2 + 34);
+      } else {
+        ctx.fillText(label, w / 2, h / 2);
+      }
+      ctx.strokeStyle = primaryBlue;
+      ctx.lineWidth = 10;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(w - 110, h / 2 + 32);
+      ctx.lineTo(w - 75, h / 2 + 6);
+      ctx.lineTo(w - 58, h / 2 + 16);
+      ctx.lineTo(w - 34, h / 2 - 18);
+      ctx.stroke();
+    }
   }
 
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = maxAnisotropy;
+  texture.anisotropy = Math.min(4, maxAnisotropy || 1);
   texture.needsUpdate = true;
   return texture;
 }
 
 export function createContactShadowTexture(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
-  canvas.width = 256;
-  canvas.height = 256;
-  const ctx = canvas.getContext('2d')!;
-  const grad = ctx.createRadialGradient(128, 128, 10, 128, 128, 128);
-  grad.addColorStop(0, 'rgba(59, 130, 246, 0.45)');
-  grad.addColorStop(0.5, 'rgba(139, 92, 246, 0.2)');
-  grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, 256, 256);
+  canvas.width = 128;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    const grad = ctx.createRadialGradient(64, 64, 5, 64, 64, 64);
+    grad.addColorStop(0, 'rgba(59, 130, 246, 0.45)');
+    grad.addColorStop(0.5, 'rgba(139, 92, 246, 0.2)');
+    grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 128, 128);
+  }
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   return texture;
