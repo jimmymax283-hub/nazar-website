@@ -127,7 +127,7 @@ function buildSystemInstruction(ctx?: SiteContextPayload): string {
   const statsText =
     ctx?.about?.stats && ctx.about.stats.length > 0
       ? ctx.about.stats.map((st) => `${st.value} ${st.label}`).join(', ')
-      : '100+ Happy Clients, 4.9/5 Client Satisfaction, 1M+ Reach Delivered';
+      : '8 Happy Clients, 4.0/5 Client Satisfaction, 5 Reach Delivered';
 
   const specialtiesText =
     ctx?.about?.specialties && ctx.about.specialties.length > 0
@@ -145,7 +145,7 @@ function buildSystemInstruction(ctx?: SiteContextPayload): string {
           .join('\n')
       : '';
 
-  const contactEmail = ctx?.contact?.email || 'jimmymax283@gmail.com';
+  const contactEmail = ctx?.contact?.email || 'nazarjalalzai36@gmail.com';
   const contactPhone = ctx?.contact?.phone || '+92 3098059749';
   const contactLocation = ctx?.contact?.location || 'Pakistan · Remote Worldwide';
 

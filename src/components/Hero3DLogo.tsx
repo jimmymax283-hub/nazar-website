@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import {
@@ -6,6 +6,7 @@ import {
   createEmblemTexture,
 } from '../utils/proceduralTextures';
 import { getOptimalPixelRatio, isSoftwareWebGL } from '../utils/webglDetect';
+import { NJEmblem } from './NJEmblem';
 
 interface Hero3DLogoProps {
   monogram: string;
@@ -29,6 +30,7 @@ export const Hero3DLogo: React.FC<Hero3DLogoProps> = ({
   floatIntensity = 1.0,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const [webglFailed, setWebglFailed] = useState(false);
   const configRef = useRef({
     monogram,
     primaryBlue,
@@ -85,6 +87,7 @@ export const Hero3DLogo: React.FC<Hero3DLogoProps> = ({
         powerPreference: isMobile ? 'default' : 'high-performance',
       });
     } catch {
+      setWebglFailed(true);
       return;
     }
     renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -450,12 +453,30 @@ export const Hero3DLogo: React.FC<Hero3DLogoProps> = ({
     };
     document.addEventListener('visibilitychange', onVisibilityChange);
 
+    let contextLost = false;
+    const onContextLost = (e: Event) => {
+      e.preventDefault();
+      contextLost = true;
+      pauseLoop();
+    };
+    const onContextRestored = () => {
+      contextLost = false;
+      onResize();
+      resumeLoop();
+    };
+    renderer.domElement.addEventListener('webglcontextlost', onContextLost);
+    renderer.domElement.addEventListener('webglcontextrestored', onContextRestored);
+
     function afterDraw(cb: () => void) {
       const gl = renderer.getContext() as WebGL2RenderingContext;
+      if (typeof gl.fenceSync !== 'function') {
+        frameId = window.setTimeout(cb, 80);
+        return;
+      }
       const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
       gl.flush();
       const poll = () => {
-        if (disposed) return;
+        if (disposed || contextLost) return;
         const state = sync && gl.getSyncParameter(sync, gl.SYNC_STATUS);
         if (state === gl.UNSIGNALED) {
           frameId = window.setTimeout(poll, 5);
@@ -468,7 +489,7 @@ export const Hero3DLogo: React.FC<Hero3DLogoProps> = ({
     }
 
     function tick() {
-      if (disposed || !inViewport || !tabVisible) {
+      if (disposed || contextLost || !inViewport || !tabVisible) {
         isRunning = false;
         return;
       }
@@ -553,6 +574,8 @@ export const Hero3DLogo: React.FC<Hero3DLogoProps> = ({
       window.removeEventListener('pointerup', onPointerUp);
       window.removeEventListener('resize', onResize);
       resizeObserver?.disconnect();
+      renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
+      renderer.domElement.removeEventListener('webglcontextrestored', onContextRestored);
 
       sphereGeo.dispose();
       coreMat.dispose();
@@ -585,6 +608,16 @@ export const Hero3DLogo: React.FC<Hero3DLogoProps> = ({
       }
     };
   }, []);
+
+  if (webglFailed) {
+    return (
+      <div className="relative w-full h-[340px] sm:h-[420px] lg:h-[480px] 2xl:h-[540px] flex items-center justify-center select-none">
+        <div className="relative flex items-center justify-center w-52 h-52 sm:w-64 sm:h-64 rounded-full border border-violet-400/35 bg-[radial-gradient(circle,rgba(139,92,246,0.28),rgba(5,3,17,0.92)_72%)] shadow-[0_0_70px_rgba(99,102,241,0.38)] animate-pulse">
+          <NJEmblem monogram={monogram} size={108} />
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="relative w-full h-[340px] sm:h-[420px] lg:h-[480px] 2xl:h-[540px] select-none cursor-grab active:cursor-grabbing touch-pan-y">

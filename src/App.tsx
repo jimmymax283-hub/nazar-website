@@ -35,7 +35,7 @@ import { InteractiveParticleField } from './components/InteractiveParticleField'
 import { NeonCursorEffect } from './components/NeonCursorEffect';
 import { WhatsAppButton } from './components/WhatsAppButton';
 import { ViewportLazyMount } from './components/ViewportLazyMount';
-import { CrystalNetworkBackground } from './components/CrystalNetworkBackground';
+import { JellyfishOceanBackground } from './components/JellyfishOceanBackground';
 import {
   HandshakeGraphic,
   PortfolioSceneGraphic,
@@ -1874,8 +1874,8 @@ export default function App() {
         id="top"
         className="relative min-h-screen bg-[#04020b] text-slate-100 overflow-x-clip"
       >
-        {/* Crystal Wireframe Polyhedron, Lattice Mesh & Bokeh Backdrop */}
-        <CrystalNetworkBackground
+        {/* Underwater Bioluminescent Jellyfish Video + 3D Ocean Motion & Water Ripple Background */}
+        <JellyfishOceanBackground
           primaryBlue={config.theme.primaryBlue}
           primaryPurple={config.theme.primaryPurple}
           glowIntensity={config.theme.glowIntensity}

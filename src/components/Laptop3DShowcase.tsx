@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import {
@@ -7,6 +7,7 @@ import {
   createHoloCardTexture,
 } from '../utils/proceduralTextures';
 import { getOptimalPixelRatio, isSoftwareWebGL } from '../utils/webglDetect';
+import { NJEmblem } from './NJEmblem';
 
 interface Laptop3DShowcaseProps {
   monogram: string;
@@ -28,6 +29,7 @@ export const Laptop3DShowcase: React.FC<Laptop3DShowcaseProps> = ({
   floatIntensity = 1.0,
 }) => {
   const mountRef = useRef<HTMLDivElement | null>(null);
+  const [webglFailed, setWebglFailed] = useState(false);
   const configRef = useRef({
     monogram,
     primaryBlue,
@@ -82,6 +84,7 @@ export const Laptop3DShowcase: React.FC<Laptop3DShowcaseProps> = ({
         powerPreference: isMobile ? 'default' : 'high-performance',
       });
     } catch {
+      setWebglFailed(true);
       return;
     }
     renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -439,12 +442,30 @@ export const Laptop3DShowcase: React.FC<Laptop3DShowcaseProps> = ({
     };
     document.addEventListener('visibilitychange', onVisibilityChange);
 
+    let contextLost = false;
+    const onContextLost = (e: Event) => {
+      e.preventDefault();
+      contextLost = true;
+      pauseLoop();
+    };
+    const onContextRestored = () => {
+      contextLost = false;
+      onResize();
+      resumeLoop();
+    };
+    renderer.domElement.addEventListener('webglcontextlost', onContextLost);
+    renderer.domElement.addEventListener('webglcontextrestored', onContextRestored);
+
     function afterDraw(cb: () => void) {
       const gl = renderer.getContext() as WebGL2RenderingContext;
+      if (typeof gl.fenceSync !== 'function') {
+        frameId = window.setTimeout(cb, 80);
+        return;
+      }
       const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
       gl.flush();
       const poll = () => {
-        if (disposed) return;
+        if (disposed || contextLost) return;
         const state = sync && gl.getSyncParameter(sync, gl.SYNC_STATUS);
         if (state === gl.UNSIGNALED) {
           frameId = window.setTimeout(poll, 5);
@@ -457,7 +478,7 @@ export const Laptop3DShowcase: React.FC<Laptop3DShowcaseProps> = ({
     }
 
     function tick() {
-      if (disposed || !inViewport || !tabVisible) {
+      if (disposed || contextLost || !inViewport || !tabVisible) {
         isRunning = false;
         return;
       }
@@ -520,6 +541,8 @@ export const Laptop3DShowcase: React.FC<Laptop3DShowcaseProps> = ({
       window.removeEventListener('pointerup', onPointerUp);
       window.removeEventListener('resize', onResize);
       resizeObserver?.disconnect();
+      renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
+      renderer.domElement.removeEventListener('webglcontextrestored', onContextRestored);
 
       pedestalDiscGeo.dispose();
       pedestalDiscMat.dispose();
@@ -559,6 +582,17 @@ export const Laptop3DShowcase: React.FC<Laptop3DShowcaseProps> = ({
       }
     };
   }, []);
+
+  if (webglFailed) {
+    return (
+      <div className="relative w-full h-[300px] sm:h-[360px] lg:h-[400px] 2xl:h-[440px] rounded-2xl bg-[radial-gradient(circle,rgba(99,102,241,0.22),rgba(5,3,17,0.88)_72%)] border border-white/10 flex flex-col items-center justify-center gap-3 select-none">
+        <NJEmblem monogram={monogram} size={86} />
+        <span className="text-xs font-semibold text-violet-200 tracking-wide">
+          {badgeText}
+        </span>
+      </div>
+    );
+  }
 
   return (
     <div className="relative w-full h-[300px] sm:h-[360px] lg:h-[400px] 2xl:h-[440px] select-none cursor-grab active:cursor-grabbing touch-pan-y">
