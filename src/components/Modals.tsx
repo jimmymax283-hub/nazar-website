@@ -7,6 +7,7 @@ import {
   Loader2,
   Mail,
   MapPin,
+  MessageCircle,
   Phone,
   Play,
   Sparkles,
@@ -782,16 +783,41 @@ export const ContactModal: React.FC<{
             <CheckCircle2 className="w-8 h-8 text-emerald-400" />
           </div>
           <h4 className="font-display text-2xl font-bold text-white">
-            Message Sent!
+            Inquiry Prepared!
           </h4>
           <p className="text-sm text-slate-300 max-w-md mx-auto leading-relaxed">
             Thank you, <span className="text-white font-semibold">{name}</span>.
-            We received your message for{' '}
-            <span className="text-violet-300">{service}</span>.{' '}
-            {config.brand.name} will reply to{' '}
-            <span className="text-white">{email}</span> within 24 hours.
+            Send your <span className="text-violet-300">{service}</span> inquiry
+            directly to {config.brand.name} via WhatsApp or Email below for a
+            fast reply to <span className="text-white">{email}</span>.
           </p>
-          <div className="pt-4">
+          <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+            {config.contact.phone && (
+              <a
+                href={`https://wa.me/${config.contact.phone.replace(/[^\d]/g, '')}?text=${encodeURIComponent(
+                  `Hi ${config.brand.name}, I'm ${name} (${email}).\nService: ${service}\nBudget: ${budget}\nMessage: ${message}`
+                )}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-emerald-600 hover:bg-emerald-500 text-sm font-semibold text-white transition-colors shadow-lg shadow-emerald-950/50"
+              >
+                <MessageCircle className="w-4 h-4" />
+                <span>Send via WhatsApp</span>
+              </a>
+            )}
+            <a
+              href={`mailto:${config.contact.email}?subject=${encodeURIComponent(
+                `Project Inquiry: ${service} — ${name}`
+              )}&body=${encodeURIComponent(
+                `Name: ${name}\nEmail: ${email}\nService: ${service}\nMonthly Budget: ${budget}\n\n${message}`
+              )}`}
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-sm font-semibold text-white transition-colors"
+            >
+              <Mail className="w-4 h-4 text-violet-300" />
+              <span>Send via Email</span>
+            </a>
+          </div>
+          <div className="pt-2">
             <button
               type="button"
               onClick={onClose}

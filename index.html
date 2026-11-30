@@ -73,6 +73,19 @@
   </head>
   <body class="bg-[#050311] text-slate-100 antialiased selection:bg-violet-500/30 selection:text-white">
     <div id="root"></div>
+    <script>
+      (function () {
+        var l = window.location;
+        if (
+          l.hostname.endsWith('github.io') &&
+          l.pathname !== '/' &&
+          !l.pathname.endsWith('/') &&
+          !/\.[a-zA-Z0-9]+$/.test(l.pathname)
+        ) {
+          l.replace(l.pathname + '/' + l.search + l.hash);
+        }
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

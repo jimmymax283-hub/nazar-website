@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Nazar Jalalzai — Digital Marketing &amp; Online Growth</title>
+    <style>
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: #050311;
+        color: #e2e8f0;
+        font-family: system-ui, -apple-system, sans-serif;
+        text-align: center;
+      }
+      a {
+        color: #a855f7;
+      }
+    </style>
+    <script>
+      (function () {
+        var l = window.location;
+        var parts = l.pathname.split('/').filter(Boolean);
+        // Preserve GitHub Pages project subpath (/<repo>/) when redirecting from an unknown path
+        var target =
+          l.hostname.endsWith('github.io') && parts.length > 0
+            ? '/' + parts[0] + '/'
+            : '/';
+        if (l.pathname !== target) {
+          l.replace(l.origin + target + l.search + l.hash);
+        }
+      })();
+    </script>
+  </head>
+  <body>
+    <p>Opening Nazar Jalalzai Digital Marketing... <a href="./">Click here</a> if not redirected.</p>
+  </body>
+</html>

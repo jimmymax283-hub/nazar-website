@@ -19,6 +19,20 @@ interface Hero3DLogoProps {
 
 const _targetRot = new THREE.Euler();
 
+function detectSoftwareWebGL(): boolean {
+  try {
+    const gl = document.createElement('canvas').getContext('webgl2');
+    if (!gl) return true;
+    const ext = gl.getExtension('WEBGL_debug_renderer_info');
+    const param = ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER;
+    const gpu = String(gl.getParameter(param) || '');
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+    return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
+  } catch {
+    return false;
+  }
+}
+
 export const Hero3DLogo: React.FC<Hero3DLogoProps> = ({
   monogram,
   primaryBlue,
@@ -80,13 +94,16 @@ export const Hero3DLogo: React.FC<Hero3DLogoProps> = ({
     const isMobile =
       window.innerWidth < 768 ||
       window.matchMedia('(pointer: coarse)').matches;
-    const targetDpr = Math.min(window.devicePixelRatio || 1, isMobile ? 1.25 : 1.5);
+    const isSoftwareGl = detectSoftwareWebGL();
+    const targetDpr = isSoftwareGl
+      ? 1
+      : Math.min(window.devicePixelRatio || 1, isMobile ? 1.25 : 1.5);
 
     let renderer: THREE.WebGLRenderer;
     let envTex: THREE.Texture | null = null;
     try {
       renderer = new THREE.WebGLRenderer({
-        antialias: !isMobile,
+        antialias: !isMobile && !isSoftwareGl,
         alpha: true,
         powerPreference: isMobile ? 'default' : 'high-performance',
       });
@@ -106,6 +123,9 @@ export const Hero3DLogo: React.FC<Hero3DLogoProps> = ({
       renderer.setPixelRatio(targetDpr);
       renderer.setSize(width, height);
       renderer.shadowMap.enabled = false;
+      renderer.domElement.style.display = 'block';
+      renderer.domElement.style.width = '100%';
+      renderer.domElement.style.height = '100%';
       mount.appendChild(renderer.domElement);
     } catch {
       renderer.dispose();
@@ -173,7 +193,7 @@ export const Hero3DLogo: React.FC<Hero3DLogoProps> = ({
       map: emblemTex,
       roughness: 0.16,
       metalness: 0.28,
-      envMapIntensity: isMobile ? 0.6 : 1.3,
+      envMapIntensity: isMobile ? 0.85 : 1.3,
     });
     const coreSphere = new THREE.Mesh(sphereGeo, coreMat);
     heroGroup.add(coreSphere);
@@ -350,6 +370,14 @@ export const Hero3DLogo: React.FC<Hero3DLogoProps> = ({
     particles.computeBoundingSphere();
     scene.add(particles);
 
+    if (!isSoftwareGl) {
+      try {
+        renderer.compile(scene, camera);
+      } catch {
+        // Non-fatal shader compile prewarm
+      }
+    }
+
     rebuildTextureRef.current = () => {
       const { monogram: m, primaryBlue: b, primaryPurple: p, glowIntensity: g } =
         configRef.current;
@@ -373,8 +401,11 @@ export const Hero3DLogo: React.FC<Hero3DLogoProps> = ({
     let pointerX = 0;
     let pointerY = 0;
     let isDragging = false;
+    let activePointerId: number | null = null;
     let dragOffsetX = 0;
     let dragOffsetY = 0;
+    let dragVelX = 0;
+    let dragVelY = 0;
     let lastX = 0;
     let lastY = 0;
 
@@ -382,26 +413,50 @@ export const Hero3DLogo: React.FC<Hero3DLogoProps> = ({
       const rect = mount.getBoundingClientRect();
       pointerX = ((e.clientX - rect.left) / Math.max(1, rect.width) - 0.5) * 2;
       pointerY = ((e.clientY - rect.top) / Math.max(1, rect.height) - 0.5) * 2;
-      if (isDragging) {
-        dragOffsetY += (e.clientX - lastX) * 0.008;
-        dragOffsetX += (e.clientY - lastY) * 0.006;
-        dragOffsetX = THREE.MathUtils.clamp(dragOffsetX, -0.55, 0.55);
+      if (isDragging && (activePointerId === null || e.pointerId === activePointerId)) {
+        const dx = (e.clientX - lastX) * 0.011;
+        const dy = (e.clientY - lastY) * 0.008;
+        dragOffsetY += dx;
+        dragOffsetX = THREE.MathUtils.clamp(dragOffsetX + dy, -0.6, 0.6);
+        dragVelY = dx * 0.7;
+        dragVelX = dy * 0.5;
         lastX = e.clientX;
         lastY = e.clientY;
       }
     };
     const onPointerDown = (e: PointerEvent) => {
       isDragging = true;
+      activePointerId = e.pointerId;
       lastX = e.clientX;
       lastY = e.clientY;
+      dragVelX = 0;
+      dragVelY = 0;
+      try {
+        mount.setPointerCapture?.(e.pointerId);
+      } catch {
+        // Ignore capture failure on synthetic pointers
+      }
     };
-    const onPointerUp = () => {
+    const endDrag = (e?: PointerEvent) => {
+      if (e && activePointerId !== null && e.pointerId !== activePointerId) {
+        return;
+      }
       isDragging = false;
+      activePointerId = null;
+    };
+    const onPointerLeave = () => {
+      if (!isDragging) {
+        pointerX = 0;
+        pointerY = 0;
+      }
     };
 
     mount.addEventListener('pointermove', onPointerMove, { passive: true });
     mount.addEventListener('pointerdown', onPointerDown, { passive: true });
-    window.addEventListener('pointerup', onPointerUp, { passive: true });
+    mount.addEventListener('pointerleave', onPointerLeave, { passive: true });
+    mount.addEventListener('pointercancel', endDrag, { passive: true });
+    mount.addEventListener('lostpointercapture', () => endDrag(), { passive: true });
+    window.addEventListener('pointerup', endDrag, { passive: true });
 
     const onResize = () => {
       if (!mount) return;
@@ -412,7 +467,11 @@ export const Hero3DLogo: React.FC<Hero3DLogoProps> = ({
         window.matchMedia('(pointer: coarse)').matches;
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobileNow ? 1.25 : 1.5));
+      renderer.setPixelRatio(
+        isSoftwareGl
+          ? 1
+          : Math.min(window.devicePixelRatio || 1, mobileNow ? 1.25 : 1.5)
+      );
       renderer.setSize(w, h);
     };
     window.addEventListener('resize', onResize, { passive: true });
@@ -432,7 +491,7 @@ export const Hero3DLogo: React.FC<Hero3DLogoProps> = ({
       '(prefers-reduced-motion: reduce)'
     ).matches;
 
-    // Attach original studio RoomEnvironment reflections during browser idle time so startup & scroll never stutter
+    // Generate procedural RoomEnvironment reflections on all devices
     const buildEnv = () => {
       if (disposed) return;
       try {
@@ -446,16 +505,14 @@ export const Hero3DLogo: React.FC<Hero3DLogoProps> = ({
     };
     let envIdleId: number | undefined;
     let envTimer: number | undefined;
-    if (!isMobile) {
-      const win = window as Window & {
-        requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
-        cancelIdleCallback?: (id: number) => void;
-      };
-      if (typeof win.requestIdleCallback === 'function') {
-        envIdleId = win.requestIdleCallback(buildEnv, { timeout: 350 });
-      } else {
-        envTimer = window.setTimeout(buildEnv, 140);
-      }
+    const win = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof win.requestIdleCallback === 'function') {
+      envIdleId = win.requestIdleCallback(buildEnv, { timeout: 300 });
+    } else {
+      envTimer = window.setTimeout(buildEnv, 120);
     }
 
     const pauseLoop = () => {
@@ -466,15 +523,6 @@ export const Hero3DLogo: React.FC<Hero3DLogoProps> = ({
 
     const resumeLoop = () => {
       if (disposed || isRunning || !inViewport || !tabVisible) return;
-      if (prefersReducedMotion) {
-        try {
-          renderer.render(scene, camera);
-        } catch {
-          disposed = true;
-          setWebglFailed(true);
-        }
-        return;
-      }
       isRunning = true;
       clock.getDelta();
       tick();
@@ -488,7 +536,7 @@ export const Hero3DLogo: React.FC<Hero3DLogoProps> = ({
         if (inViewport) resumeLoop();
         else pauseLoop();
       },
-      { threshold: 0.02 }
+      { rootMargin: '160px 0px', threshold: 0 }
     );
     intersectionObserver.observe(mount);
 
@@ -513,6 +561,31 @@ export const Hero3DLogo: React.FC<Hero3DLogoProps> = ({
     renderer.domElement.addEventListener('webglcontextlost', onContextLost);
     renderer.domElement.addEventListener('webglcontextrestored', onContextRestored);
 
+    function afterDraw(cb: () => void) {
+      const gl = renderer.getContext() as WebGL2RenderingContext | null;
+      if (gl && typeof gl.fenceSync === 'function') {
+        const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+        gl.flush();
+        const poll = () => {
+          if (disposed || contextLost || !inViewport || !tabVisible) {
+            if (sync) gl.deleteSync(sync);
+            isRunning = false;
+            return;
+          }
+          const state = sync && gl.getSyncParameter(sync, gl.SYNC_STATUS);
+          if (state === gl.UNSIGNALED) {
+            frameId = window.setTimeout(poll, 5);
+          } else {
+            if (sync) gl.deleteSync(sync);
+            frameId = window.setTimeout(cb, 80);
+          }
+        };
+        frameId = window.setTimeout(poll, 5);
+      } else {
+        frameId = window.setTimeout(cb, 80);
+      }
+    }
+
     function tick() {
       if (disposed || contextLost || !inViewport || !tabVisible) {
         isRunning = false;
@@ -521,48 +594,60 @@ export const Hero3DLogo: React.FC<Hero3DLogoProps> = ({
       isRunning = true;
       const delta = Math.min(clock.getDelta(), 0.1);
       const elapsed = clock.getElapsedTime();
-      const { rotationSpeed: speed, full3DSpin: spin360, floatIntensity: floatAmt } =
+      const motionScale = prefersReducedMotion ? 0.35 : 1;
+      const { rotationSpeed, full3DSpin: spin360, floatIntensity: floatAmt } =
         configRef.current;
+      const speed = Math.max(0.25, rotationSpeed) * motionScale;
+
+      if (!isDragging && (Math.abs(dragVelX) > 0.0002 || Math.abs(dragVelY) > 0.0002)) {
+        dragOffsetY += dragVelY;
+        dragOffsetX = THREE.MathUtils.clamp(dragOffsetX + dragVelX, -0.6, 0.6);
+        const decay = Math.exp(-5.5 * delta);
+        dragVelX *= decay;
+        dragVelY *= decay;
+      }
 
       _targetRot.set(
         pointerY * 0.24 + dragOffsetX,
-        pointerX * 0.42 + dragOffsetY,
+        pointerX * 0.44 + dragOffsetY,
         0
       );
       heroGroup.rotation.x = THREE.MathUtils.damp(
         heroGroup.rotation.x,
         _targetRot.x,
-        5,
+        5.5,
         delta
       );
       heroGroup.rotation.y = THREE.MathUtils.damp(
         heroGroup.rotation.y,
         _targetRot.y,
-        4.5,
+        5.0,
         delta
       );
 
-      heroGroup.position.y = Math.sin(elapsed * 1.6) * 0.12 * floatAmt + 0.15;
+      heroGroup.position.y =
+        Math.sin(elapsed * 1.6) * 0.12 * floatAmt * motionScale + 0.15;
 
       if (spin360) {
-        coreSphere.rotation.y += delta * 0.55 * speed;
+        coreSphere.rotation.y += delta * 0.65 * speed;
       } else {
-        coreSphere.rotation.y = Math.sin(elapsed * 0.85 * speed) * 0.36;
+        coreSphere.rotation.y = Math.sin(elapsed * 0.9 * speed) * 0.42;
       }
 
       ringGroup.rotation.z = -0.44 + Math.sin(elapsed * 0.9 * speed) * 0.16;
       ringGroup.rotation.x = 0.46 + Math.cos(elapsed * 0.7 * speed) * 0.12;
-      ringGroup.rotation.y += delta * 0.75 * speed;
+      ringGroup.rotation.y += delta * 0.78 * speed;
 
-      thinOrbitGroup.rotation.z -= delta * 0.6 * speed;
-      thinOrbitGroup.rotation.y += delta * 0.35 * speed;
+      thinOrbitGroup.rotation.z -= delta * 0.62 * speed;
+      thinOrbitGroup.rotation.y += delta * 0.38 * speed;
 
       crystalMeshes.forEach((cm, idx) => {
         const spec = crystalSpecs[idx];
         const a = spec.angle + elapsed * spec.speed * speed;
         cm.position.set(
           Math.cos(a) * spec.radius,
-          spec.yBase + Math.sin(elapsed * 1.8 + idx * 1.3) * 0.16 * floatAmt,
+          spec.yBase +
+            Math.sin(elapsed * 1.8 + idx * 1.3) * 0.16 * floatAmt * motionScale,
           Math.sin(a) * spec.radius * 0.55 - 0.3
         );
         cm.rotation.y += delta * (0.65 + idx * 0.12) * speed;
@@ -582,7 +667,11 @@ export const Hero3DLogo: React.FC<Hero3DLogoProps> = ({
         setWebglFailed(true);
         return;
       }
-      frameId = requestAnimationFrame(tick);
+      if (isSoftwareGl) {
+        afterDraw(tick);
+      } else {
+        frameId = requestAnimationFrame(tick);
+      }
     }
 
     resumeLoop();
@@ -600,7 +689,9 @@ export const Hero3DLogo: React.FC<Hero3DLogoProps> = ({
       document.removeEventListener('visibilitychange', onVisibilityChange);
       mount.removeEventListener('pointermove', onPointerMove);
       mount.removeEventListener('pointerdown', onPointerDown);
-      window.removeEventListener('pointerup', onPointerUp);
+      mount.removeEventListener('pointerleave', onPointerLeave);
+      mount.removeEventListener('pointercancel', endDrag);
+      window.removeEventListener('pointerup', endDrag);
       window.removeEventListener('resize', onResize);
       resizeObserver?.disconnect();
       renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
@@ -645,7 +736,7 @@ export const Hero3DLogo: React.FC<Hero3DLogoProps> = ({
   return (
     <div
       ref={containerRef}
-      className="relative w-full h-[340px] sm:h-[420px] lg:h-[480px] 2xl:h-[540px] select-none cursor-grab active:cursor-grabbing touch-pan-y"
+      className="relative w-full h-[340px] sm:h-[420px] lg:h-[480px] 2xl:h-[540px] select-none cursor-grab active:cursor-grabbing touch-none"
       aria-label="Interactive 3D rotating NJ brand emblem"
     />
   );

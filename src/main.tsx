@@ -3,6 +3,21 @@ import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
 import './index.css';
 
+window.addEventListener('vite:preloadError', (event) => {
+  event.preventDefault();
+  try {
+    const key = 'nj_chunk_reload_at';
+    const last = Number(sessionStorage.getItem(key) || '0');
+    const now = Date.now();
+    if (!last || now - last > 15000) {
+      sessionStorage.setItem(key, String(now));
+      window.location.reload();
+    }
+  } catch {
+    window.location.reload();
+  }
+});
+
 (window as unknown as { gm_authFailure?: () => void }).gm_authFailure = () => {
   window.dispatchEvent(new CustomEvent('gmp-quota-exceeded'));
 };

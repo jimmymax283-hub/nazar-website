@@ -55,7 +55,7 @@ const Hero3DLogo = lazyWithRetry(
     import('./components/Hero3DLogo').then((m) => ({
       default: m.Hero3DLogo,
     })),
-  () => null
+  ({ monogram }) => <Hero3DLogoSkeleton monogram={monogram} />
 );
 
 const Laptop3DShowcase = lazyWithRetry(
@@ -63,7 +63,9 @@ const Laptop3DShowcase = lazyWithRetry(
     import('./components/Laptop3DShowcase').then((m) => ({
       default: m.Laptop3DShowcase,
     })),
-  () => null
+  ({ monogram, badgeText }) => (
+    <Laptop3DShowcaseSkeleton monogram={monogram} badgeText={badgeText} />
+  )
 );
 
 const NearViewportMount: React.FC<{
@@ -80,6 +82,11 @@ const NearViewportMount: React.FC<{
       setShouldMount(true);
       return;
     }
+    const rect = el.getBoundingClientRect();
+    if (rect.top <= window.innerHeight + 650 && rect.bottom >= -200) {
+      setShouldMount(true);
+      return;
+    }
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries[0]?.isIntersecting) {
@@ -87,7 +94,7 @@ const NearViewportMount: React.FC<{
           observer.disconnect();
         }
       },
-      { rootMargin: '420px 0px' }
+      { rootMargin: '650px 0px' }
     );
     observer.observe(el);
     return () => observer.disconnect();
@@ -97,6 +104,33 @@ const NearViewportMount: React.FC<{
     <div ref={hostRef}>
       {shouldMount ? <Suspense fallback={fallback}>{children}</Suspense> : fallback}
     </div>
+  );
+};
+
+const HeroParallaxStage: React.FC<{
+  className?: string;
+  children: React.ReactNode;
+}> = ({ className = '', children }) => {
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const { scrollYProgress } = useScroll({
+    target: stageRef,
+    offset: ['start end', 'end start'],
+  });
+  const stageY = useTransform(scrollYProgress, [0, 1], [12, -16]);
+  const stageScale = useTransform(scrollYProgress, [0, 0.5, 1], [0.97, 1, 0.96]);
+
+  return (
+    <motion.div
+      ref={stageRef}
+      initial={{ opacity: 0, y: 20 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, amount: 0.15 }}
+      transition={{ duration: 0.55, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
+      style={{ y: stageY, scale: stageScale }}
+      className={className}
+    >
+      {children}
+    </motion.div>
   );
 };
 
@@ -176,6 +210,28 @@ const SocialIconSvg: React.FC<{ platform: SocialPlatform }> = ({ platform }) => 
       return <span className="font-display font-bold text-xs">𝕏</span>;
   }
 };
+
+function normalizeStaticMediaUrl(url?: string): string {
+  if (typeof url !== 'string') return '';
+  const trimmed = url.trim();
+  if (trimmed.startsWith('/videos/') || trimmed.startsWith('/assets/')) {
+    return `.${trimmed}`;
+  }
+  return trimmed;
+}
+
+function isStaticHostingOrigin(): boolean {
+  if (typeof window === 'undefined') return false;
+  const { hostname, protocol } = window.location;
+  if (protocol === 'file:') return true;
+  return (
+    hostname.endsWith('.github.io') ||
+    hostname.endsWith('.pages.dev') ||
+    hostname.endsWith('.netlify.app') ||
+    hostname.endsWith('.gitlab.io') ||
+    hostname.endsWith('.bitbucket.io')
+  );
+}
 
 function mergeSiteConfig(raw: unknown): SiteConfig {
   if (!raw || typeof raw !== 'object') return DEFAULT_SITE_CONFIG;
@@ -319,7 +375,7 @@ function mergeSiteConfig(raw: unknown): SiteConfig {
       : DEFAULT_SITE_CONFIG.recentWork.videos
   ).map((v) => {
     const rawUrl = typeof v?.videoUrl === 'string' ? v.videoUrl.trim() : '';
-    const normalizedUrl = rawUrl.startsWith('/videos/') ? `.${rawUrl}` : rawUrl;
+    const normalizedUrl = normalizeStaticMediaUrl(rawUrl);
     const healedUrl =
       v?.id === 'ugc-reel-1' &&
       (!normalizedUrl || STALE_REEL1_URLS.has(normalizedUrl))
@@ -331,22 +387,40 @@ function mergeSiteConfig(raw: unknown): SiteConfig {
     };
   });
 
+  const normalizedServices = mergedServicesItems.map((item) => ({
+    ...item,
+    imageUrl: item.imageUrl ? normalizeStaticMediaUrl(item.imageUrl) : item.imageUrl,
+  }));
+
+  const normalizedProjects = mergedPortfolioProjects.map((proj) => ({
+    ...proj,
+    imageUrl: proj.imageUrl ? normalizeStaticMediaUrl(proj.imageUrl) : proj.imageUrl,
+  }));
+
+  const normalizedPortraitUrl = normalizeStaticMediaUrl(
+    parsed.portrait?.imageDataUrl ?? DEFAULT_SITE_CONFIG.portrait.imageDataUrl
+  );
+
   return {
     ...DEFAULT_SITE_CONFIG,
     ...parsed,
     schemaVersion: 2,
     brand: { ...DEFAULT_SITE_CONFIG.brand, ...parsed.brand },
     theme: { ...DEFAULT_SITE_CONFIG.theme, ...parsed.theme },
-    portrait: { ...DEFAULT_SITE_CONFIG.portrait, ...parsed.portrait },
+    portrait: {
+      ...DEFAULT_SITE_CONFIG.portrait,
+      ...parsed.portrait,
+      imageDataUrl: normalizedPortraitUrl,
+    },
     services: {
       ...DEFAULT_SITE_CONFIG.services,
       ...parsed.services,
-      items: mergedServicesItems,
+      items: normalizedServices,
     },
     portfolio: {
       ...DEFAULT_SITE_CONFIG.portfolio,
       ...parsed.portfolio,
-      projects: mergedPortfolioProjects,
+      projects: normalizedProjects,
     },
     about: {
       ...DEFAULT_SITE_CONFIG.about,
@@ -463,6 +537,7 @@ export default function App() {
   });
 
   const persistConfigToServer = async (nextConfig: SiteConfig) => {
+    if (isStaticHostingOrigin()) return;
     try {
       await fetch('/api/site-config', {
         method: 'POST',
@@ -480,28 +555,42 @@ export default function App() {
       try {
         let loadedConfig: unknown = null;
         let hasRemote = false;
+        const staticHost = isStaticHostingOrigin();
 
-        try {
-          const res = await fetch('/api/site-config');
-          const contentType = res.headers.get('content-type') || '';
-          if (res.ok && contentType.includes('application/json')) {
-            const data = (await res.json()) as {
-              exists?: boolean;
-              config?: unknown;
-            };
-            if (data.exists && data.config) {
-              loadedConfig = data.config;
-              hasRemote = true;
+        if (!staticHost) {
+          try {
+            const controller = new AbortController();
+            const timer = window.setTimeout(() => controller.abort(), 3500);
+            const res = await fetch('/api/site-config', {
+              signal: controller.signal,
+            });
+            window.clearTimeout(timer);
+            const contentType = res.headers.get('content-type') || '';
+            if (res.ok && contentType.includes('application/json')) {
+              const data = (await res.json()) as {
+                exists?: boolean;
+                config?: unknown;
+              };
+              if (data.exists && data.config) {
+                loadedConfig = data.config;
+                hasRemote = true;
+              }
             }
+          } catch {
+            // API route unavailable on static hosts like GitHub Pages
           }
-        } catch {
-          // API route unavailable on static hosts like GitHub Pages
         }
 
         // Static hosting fallback (GitHub Pages ./site-config.json)
         if (!hasRemote) {
           try {
-            const staticRes = await fetch('./site-config.json');
+            const controller = new AbortController();
+            const timer = window.setTimeout(() => controller.abort(), 6000);
+            const staticRes = await fetch('./site-config.json', {
+              cache: 'no-cache',
+              signal: controller.signal,
+            });
+            window.clearTimeout(timer);
             const staticType = staticRes.headers.get('content-type') || '';
             if (staticRes.ok && staticType.includes('application/json')) {
               const staticData = (await staticRes.json()) as Record<string, unknown>;
@@ -697,13 +786,6 @@ export default function App() {
   const uploadingServiceIdRef = useRef<string | null>(null);
   const portfolioPhotoInputRef = useRef<HTMLInputElement | null>(null);
   const uploadingProjectIdRef = useRef<string | null>(null);
-  const heroSectionRef = useRef<HTMLElement | null>(null);
-  const { scrollYProgress: heroScrollProgress } = useScroll({
-    target: heroSectionRef,
-    offset: ['start start', 'end start'],
-  });
-  const heroStageY = useTransform(heroScrollProgress, [0, 1], [0, 36]);
-  const heroStageScale = useTransform(heroScrollProgress, [0, 1], [1, 0.95]);
 
   const showPortraitStatus = (msg: string) => {
     setPortraitStatus(msg);
@@ -864,7 +946,6 @@ export default function App() {
           <section
             key="hero"
             id="hero-brand"
-            ref={heroSectionRef}
             className="section-theme-neon-violet relative overflow-hidden pt-10 pb-16 lg:pt-14 lg:pb-20"
           >
             <InteractiveParticleField
@@ -988,14 +1069,7 @@ export default function App() {
                 </motion.div>
 
                 {/* Right 3D Rotating NJ Logo Sphere Focal Anchor */}
-                <motion.div
-                  initial={{ opacity: 0, y: 20 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={SECTION_VIEWPORT}
-                  transition={{ duration: 0.55, delay: 0.08, ease: SECTION_EASE }}
-                  style={{ y: heroStageY, scale: heroStageScale }}
-                  className="lg:col-span-6 relative"
-                >
+                <HeroParallaxStage className="lg:col-span-6 relative">
                   <ComponentErrorBoundary
                     fallback={
                       <Hero3DLogoSkeleton monogram={config.brand.monogram} />
@@ -1020,7 +1094,7 @@ export default function App() {
                   <p className="text-center text-xs text-slate-400 mt-1">
                     Drag to spin the 3D {config.brand.monogram} logo
                   </p>
-                </motion.div>
+                </HeroParallaxStage>
               </div>
             </div>
 

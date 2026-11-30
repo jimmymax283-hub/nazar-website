@@ -10,11 +10,11 @@ export const Hero3DLogoSkeleton: React.FC<{
       className={`relative w-full h-[340px] sm:h-[420px] lg:h-[480px] 2xl:h-[540px] flex items-center justify-center select-none ${className}`}
     >
       {/* Crisp ambient orbital rings */}
-      <div className="pointer-events-none absolute w-64 h-64 sm:w-80 sm:h-80 rounded-full border border-violet-400/25" />
-      <div className="pointer-events-none absolute w-72 h-28 sm:w-96 sm:h-36 rounded-full border border-blue-400/30 -rotate-12 shadow-[0_0_24px_rgba(59,130,246,0.2)]" />
+      <div className="pointer-events-none absolute w-64 h-64 sm:w-80 sm:h-80 rounded-full border border-dashed border-violet-400/30 animate-[spin_18s_linear_infinite]" />
+      <div className="pointer-events-none absolute w-72 h-28 sm:w-96 sm:h-36 rounded-full border border-blue-400/40 -rotate-12 shadow-[0_0_24px_rgba(59,130,246,0.22)] animate-[spin_12s_linear_infinite_reverse]" />
 
-      {/* Instant full-clarity NJ sphere emblem (no loading pulse/shimmer) */}
-      <div className="relative flex items-center justify-center w-48 h-48 sm:w-60 sm:h-60 rounded-full border border-violet-400/45 bg-[radial-gradient(circle_at_35%_30%,rgba(139,92,246,0.34),rgba(13,9,36,0.96)_72%)] shadow-[0_0_65px_rgba(99,102,241,0.38)]">
+      {/* Instant full-clarity NJ sphere emblem */}
+      <div className="relative flex items-center justify-center w-48 h-48 sm:w-60 sm:h-60 rounded-full border border-violet-400/45 bg-[radial-gradient(circle_at_35%_30%,rgba(139,92,246,0.34),rgba(13,9,36,0.96)_72%)] shadow-[0_0_65px_rgba(99,102,241,0.38)] animate-[pulse_4s_ease-in-out_infinite]">
         <NJEmblem monogram={monogram} size={104} />
       </div>
     </div>

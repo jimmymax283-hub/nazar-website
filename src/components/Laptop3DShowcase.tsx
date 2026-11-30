@@ -19,6 +19,20 @@ interface Laptop3DShowcaseProps {
 
 const _targetEuler = new THREE.Euler();
 
+function detectSoftwareWebGL(): boolean {
+  try {
+    const gl = document.createElement('canvas').getContext('webgl2');
+    if (!gl) return true;
+    const ext = gl.getExtension('WEBGL_debug_renderer_info');
+    const param = ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER;
+    const gpu = String(gl.getParameter(param) || '');
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+    return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
+  } catch {
+    return false;
+  }
+}
+
 export const Laptop3DShowcase: React.FC<Laptop3DShowcaseProps> = ({
   monogram,
   primaryBlue,
@@ -76,13 +90,16 @@ export const Laptop3DShowcase: React.FC<Laptop3DShowcaseProps> = ({
     const isMobile =
       window.innerWidth < 768 ||
       window.matchMedia('(pointer: coarse)').matches;
-    const targetDpr = Math.min(window.devicePixelRatio || 1, isMobile ? 1.25 : 1.5);
+    const isSoftwareGl = detectSoftwareWebGL();
+    const targetDpr = isSoftwareGl
+      ? 1
+      : Math.min(window.devicePixelRatio || 1, isMobile ? 1.25 : 1.5);
 
     let renderer: THREE.WebGLRenderer;
     let envTex: THREE.Texture | null = null;
     try {
       renderer = new THREE.WebGLRenderer({
-        antialias: !isMobile,
+        antialias: !isMobile && !isSoftwareGl,
         alpha: true,
         powerPreference: isMobile ? 'default' : 'high-performance',
       });
@@ -102,6 +119,9 @@ export const Laptop3DShowcase: React.FC<Laptop3DShowcaseProps> = ({
       renderer.toneMappingExposure = 1.15;
       renderer.setPixelRatio(targetDpr);
       renderer.setSize(width, height);
+      renderer.domElement.style.display = 'block';
+      renderer.domElement.style.width = '100%';
+      renderer.domElement.style.height = '100%';
       mount.appendChild(renderer.domElement);
     } catch {
       renderer.dispose();
@@ -332,6 +352,14 @@ export const Laptop3DShowcase: React.FC<Laptop3DShowcaseProps> = ({
     badgeCard.rotation.set(0, -0.28, -0.04);
     showcaseGroup.add(badgeCard);
 
+    if (!isSoftwareGl) {
+      try {
+        renderer.compile(scene, camera);
+      } catch {
+        // Non-fatal shader compile prewarm
+      }
+    }
+
     updateTexturesRef.current = () => {
       const { monogram: m, primaryBlue: b, primaryPurple: p, badgeText: bt } =
         configRef.current;
@@ -369,29 +397,53 @@ export const Laptop3DShowcase: React.FC<Laptop3DShowcaseProps> = ({
     let pointerX = 0;
     let pointerY = 0;
     let isDragging = false;
+    let activePointerId: number | null = null;
     let dragOffsetY = 0;
+    let dragVelY = 0;
     let lastX = 0;
 
     const onPointerMove = (e: PointerEvent) => {
       const rect = mount.getBoundingClientRect();
       pointerX = ((e.clientX - rect.left) / Math.max(1, rect.width) - 0.5) * 2;
       pointerY = ((e.clientY - rect.top) / Math.max(1, rect.height) - 0.5) * 2;
-      if (isDragging) {
-        dragOffsetY += (e.clientX - lastX) * 0.008;
+      if (isDragging && (activePointerId === null || e.pointerId === activePointerId)) {
+        const dx = (e.clientX - lastX) * 0.01;
+        dragOffsetY += dx;
+        dragVelY = dx * 0.65;
         lastX = e.clientX;
       }
     };
     const onPointerDown = (e: PointerEvent) => {
       isDragging = true;
+      activePointerId = e.pointerId;
       lastX = e.clientX;
+      dragVelY = 0;
+      try {
+        mount.setPointerCapture?.(e.pointerId);
+      } catch {
+        // Ignore capture failure on synthetic pointers
+      }
     };
-    const onPointerUp = () => {
+    const endDrag = (e?: PointerEvent) => {
+      if (e && activePointerId !== null && e.pointerId !== activePointerId) {
+        return;
+      }
       isDragging = false;
+      activePointerId = null;
+    };
+    const onPointerLeave = () => {
+      if (!isDragging) {
+        pointerX = 0;
+        pointerY = 0;
+      }
     };
 
     mount.addEventListener('pointermove', onPointerMove, { passive: true });
     mount.addEventListener('pointerdown', onPointerDown, { passive: true });
-    window.addEventListener('pointerup', onPointerUp, { passive: true });
+    mount.addEventListener('pointerleave', onPointerLeave, { passive: true });
+    mount.addEventListener('pointercancel', endDrag, { passive: true });
+    mount.addEventListener('lostpointercapture', () => endDrag(), { passive: true });
+    window.addEventListener('pointerup', endDrag, { passive: true });
 
     const onResize = () => {
       if (!mount) return;
@@ -402,7 +454,11 @@ export const Laptop3DShowcase: React.FC<Laptop3DShowcaseProps> = ({
         window.matchMedia('(pointer: coarse)').matches;
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobileNow ? 1.25 : 1.5));
+      renderer.setPixelRatio(
+        isSoftwareGl
+          ? 1
+          : Math.min(window.devicePixelRatio || 1, mobileNow ? 1.25 : 1.5)
+      );
       renderer.setSize(w, h);
     };
     window.addEventListener('resize', onResize, { passive: true });
@@ -435,16 +491,14 @@ export const Laptop3DShowcase: React.FC<Laptop3DShowcaseProps> = ({
     };
     let envIdleId: number | undefined;
     let envTimer: number | undefined;
-    if (!isMobile) {
-      const win = window as Window & {
-        requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
-        cancelIdleCallback?: (id: number) => void;
-      };
-      if (typeof win.requestIdleCallback === 'function') {
-        envIdleId = win.requestIdleCallback(buildEnv, { timeout: 400 });
-      } else {
-        envTimer = window.setTimeout(buildEnv, 160);
-      }
+    const win = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof win.requestIdleCallback === 'function') {
+      envIdleId = win.requestIdleCallback(buildEnv, { timeout: 350 });
+    } else {
+      envTimer = window.setTimeout(buildEnv, 140);
     }
 
     const pauseLoop = () => {
@@ -455,15 +509,6 @@ export const Laptop3DShowcase: React.FC<Laptop3DShowcaseProps> = ({
 
     const resumeLoop = () => {
       if (disposed || isRunning || !inViewport || !tabVisible) return;
-      if (prefersReducedMotion) {
-        try {
-          renderer.render(scene, camera);
-        } catch {
-          disposed = true;
-          setWebglFailed(true);
-        }
-        return;
-      }
       isRunning = true;
       clock.getDelta();
       tick();
@@ -477,7 +522,7 @@ export const Laptop3DShowcase: React.FC<Laptop3DShowcaseProps> = ({
         if (inViewport) resumeLoop();
         else pauseLoop();
       },
-      { threshold: 0.02 }
+      { rootMargin: '160px 0px', threshold: 0 }
     );
     intersectionObserver.observe(mount);
 
@@ -502,6 +547,31 @@ export const Laptop3DShowcase: React.FC<Laptop3DShowcaseProps> = ({
     renderer.domElement.addEventListener('webglcontextlost', onContextLost);
     renderer.domElement.addEventListener('webglcontextrestored', onContextRestored);
 
+    function afterDraw(cb: () => void) {
+      const gl = renderer.getContext() as WebGL2RenderingContext | null;
+      if (gl && typeof gl.fenceSync === 'function') {
+        const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+        gl.flush();
+        const poll = () => {
+          if (disposed || contextLost || !inViewport || !tabVisible) {
+            if (sync) gl.deleteSync(sync);
+            isRunning = false;
+            return;
+          }
+          const state = sync && gl.getSyncParameter(sync, gl.SYNC_STATUS);
+          if (state === gl.UNSIGNALED) {
+            frameId = window.setTimeout(poll, 5);
+          } else {
+            if (sync) gl.deleteSync(sync);
+            frameId = window.setTimeout(cb, 80);
+          }
+        };
+        frameId = window.setTimeout(poll, 5);
+      } else {
+        frameId = window.setTimeout(cb, 80);
+      }
+    }
+
     function tick() {
       if (disposed || contextLost || !inViewport || !tabVisible) {
         isRunning = false;
@@ -510,37 +580,48 @@ export const Laptop3DShowcase: React.FC<Laptop3DShowcaseProps> = ({
       isRunning = true;
       const delta = Math.min(clock.getDelta(), 0.1);
       const elapsed = clock.getElapsedTime();
-      const { rotationSpeed: speed, floatIntensity: floatAmt } =
+      const motionScale = prefersReducedMotion ? 0.35 : 1;
+      const { rotationSpeed: rawSpeed, floatIntensity: floatAmt } =
         configRef.current;
+      const speed = Math.max(0.25, rawSpeed) * motionScale;
+
+      if (!isDragging && Math.abs(dragVelY) > 0.0002) {
+        dragOffsetY += dragVelY;
+        dragVelY *= Math.exp(-5.5 * delta);
+      }
 
       _targetEuler.set(
         pointerY * 0.15,
-        pointerX * 0.32 + dragOffsetY + Math.sin(elapsed * 0.7 * speed) * 0.22,
+        pointerX * 0.34 + dragOffsetY + Math.sin(elapsed * 0.7 * speed) * 0.22,
         0
       );
       showcaseGroup.rotation.x = THREE.MathUtils.damp(
         showcaseGroup.rotation.x,
         _targetEuler.x,
-        4.5,
+        5.0,
         delta
       );
       showcaseGroup.rotation.y = THREE.MathUtils.damp(
         showcaseGroup.rotation.y,
         _targetEuler.y,
-        4.0,
+        4.5,
         delta
       );
 
-      laptopGroup.position.y = -0.52 + Math.sin(elapsed * 1.4) * 0.07 * floatAmt;
+      laptopGroup.position.y =
+        -0.52 + Math.sin(elapsed * 1.4) * 0.07 * floatAmt * motionScale;
       laptopGroup.rotation.y = 0.34 + Math.sin(elapsed * 0.8 * speed) * 0.16;
 
-      chartCard.position.y = 0.55 + Math.sin(elapsed * 1.6) * 0.12 * floatAmt;
+      chartCard.position.y =
+        0.55 + Math.sin(elapsed * 1.6) * 0.12 * floatAmt * motionScale;
       chartCard.rotation.y = 0.35 + Math.sin(elapsed * 1.1) * 0.14;
 
-      targetCard.position.y = 0.92 + Math.sin(elapsed * 1.8 + 1.2) * 0.12 * floatAmt;
+      targetCard.position.y =
+        0.92 + Math.sin(elapsed * 1.8 + 1.2) * 0.12 * floatAmt * motionScale;
       targetCard.rotation.y = -0.3 + Math.cos(elapsed * 1.0) * 0.14;
 
-      badgeCard.position.y = -0.02 + Math.sin(elapsed * 1.5 + 2.4) * 0.1 * floatAmt;
+      badgeCard.position.y =
+        -0.02 + Math.sin(elapsed * 1.5 + 2.4) * 0.1 * floatAmt * motionScale;
       badgeCard.rotation.y = -0.28 + Math.sin(elapsed * 0.9 + 1.0) * 0.12;
 
       ring1.rotation.z = -elapsed * 0.4 * speed;
@@ -553,7 +634,11 @@ export const Laptop3DShowcase: React.FC<Laptop3DShowcaseProps> = ({
         setWebglFailed(true);
         return;
       }
-      frameId = requestAnimationFrame(tick);
+      if (isSoftwareGl) {
+        afterDraw(tick);
+      } else {
+        frameId = requestAnimationFrame(tick);
+      }
     }
 
     resumeLoop();
@@ -571,7 +656,9 @@ export const Laptop3DShowcase: React.FC<Laptop3DShowcaseProps> = ({
       document.removeEventListener('visibilitychange', onVisibilityChange);
       mount.removeEventListener('pointermove', onPointerMove);
       mount.removeEventListener('pointerdown', onPointerDown);
-      window.removeEventListener('pointerup', onPointerUp);
+      mount.removeEventListener('pointerleave', onPointerLeave);
+      mount.removeEventListener('pointercancel', endDrag);
+      window.removeEventListener('pointerup', endDrag);
       window.removeEventListener('resize', onResize);
       resizeObserver?.disconnect();
       renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
@@ -628,7 +715,7 @@ export const Laptop3DShowcase: React.FC<Laptop3DShowcaseProps> = ({
   return (
     <div
       ref={mountRef}
-      className="relative w-full h-[300px] sm:h-[360px] lg:h-[400px] 2xl:h-[440px] select-none cursor-grab active:cursor-grabbing touch-pan-y"
+      className="relative w-full h-[300px] sm:h-[360px] lg:h-[400px] 2xl:h-[440px] select-none cursor-grab active:cursor-grabbing touch-none"
       aria-label="Interactive 3D Laptop Showcase"
     />
   );
