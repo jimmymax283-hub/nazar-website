@@ -54,6 +54,7 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
       'I help business owners get more sales and customers using clear ads, clean online stores, and engaging videos.',
     ctaText: 'Work With Me',
     imageFit: 'cover',
+    imagePosition: 'top',
     scroll3DStrength: 1.1,
   },
   services: {

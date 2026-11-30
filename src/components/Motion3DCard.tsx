@@ -55,6 +55,11 @@ export const Motion3DCard: React.FC<Motion3DCardProps> = ({
     }
   };
 
+  const isCoarsePointer =
+    typeof window !== 'undefined' &&
+    window.matchMedia('(pointer: coarse)').matches;
+  const tiltActive = enabled && !isCoarsePointer;
+
   return (
     <motion.div
       ref={ref}
@@ -62,14 +67,14 @@ export const Motion3DCard: React.FC<Motion3DCardProps> = ({
       tabIndex={onClick ? 0 : undefined}
       onClick={onClick}
       onKeyDown={handleKeyDown}
-      onPointerMove={handlePointerMove}
-      onPointerLeave={handlePointerLeave}
+      onPointerMove={tiltActive ? handlePointerMove : undefined}
+      onPointerLeave={tiltActive ? handlePointerLeave : undefined}
       initial={{ opacity: 0, y: 18 }}
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, amount: 0.12 }}
       transition={{ duration: 0.45, delay, ease: CARD_EASE }}
       style={
-        enabled
+        tiltActive
           ? {
               transformPerspective: 900,
               rotateX,

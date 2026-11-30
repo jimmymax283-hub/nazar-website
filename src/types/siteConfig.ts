@@ -139,6 +139,7 @@ export interface SiteConfig {
     subtext: string;
     ctaText: string;
     imageFit: 'cover' | 'contain';
+    imagePosition?: 'top' | 'center' | 'bottom';
     scroll3DStrength: number;
   };
   services: {

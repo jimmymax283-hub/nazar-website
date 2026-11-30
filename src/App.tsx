@@ -38,8 +38,6 @@ import { NeonCursorEffect } from './components/NeonCursorEffect';
 import { WhatsAppButton } from './components/WhatsAppButton';
 import { ComponentErrorBoundary } from './components/ComponentErrorBoundary';
 import { lazyWithRetry, NullFallbackComponent } from './utils/lazyWithRetry';
-import { Hero3DLogo } from './components/Hero3DLogo';
-import { Laptop3DShowcase } from './components/Laptop3DShowcase';
 import {
   HandshakeGraphic,
   ServiceIconGraphic,
@@ -51,6 +49,56 @@ import {
   Hero3DLogoSkeleton,
   Laptop3DShowcaseSkeleton,
 } from './components/LoadingSkeletons';
+
+const Hero3DLogo = lazyWithRetry(
+  () =>
+    import('./components/Hero3DLogo').then((m) => ({
+      default: m.Hero3DLogo,
+    })),
+  () => null
+);
+
+const Laptop3DShowcase = lazyWithRetry(
+  () =>
+    import('./components/Laptop3DShowcase').then((m) => ({
+      default: m.Laptop3DShowcase,
+    })),
+  () => null
+);
+
+const NearViewportMount: React.FC<{
+  fallback: React.ReactNode;
+  children: React.ReactNode;
+}> = ({ fallback, children }) => {
+  const hostRef = useRef<HTMLDivElement | null>(null);
+  const [shouldMount, setShouldMount] = useState(false);
+
+  useEffect(() => {
+    if (shouldMount) return;
+    const el = hostRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') {
+      setShouldMount(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          setShouldMount(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: '420px 0px' }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [shouldMount]);
+
+  return (
+    <div ref={hostRef}>
+      {shouldMount ? <Suspense fallback={fallback}>{children}</Suspense> : fallback}
+    </div>
+  );
+};
 
 const VisitorChatbot = lazyWithRetry(
   () =>
@@ -642,6 +690,8 @@ export default function App() {
   }>({ open: false, subject: '' });
 
   const [testimonialIdx, setTestimonialIdx] = useState(0);
+  const [portraitStatus, setPortraitStatus] = useState('');
+  const portraitStatusTimerRef = useRef<number | null>(null);
   const quickPhotoInputRef = useRef<HTMLInputElement | null>(null);
   const servicePhotoInputRef = useRef<HTMLInputElement | null>(null);
   const uploadingServiceIdRef = useRef<string | null>(null);
@@ -655,24 +705,46 @@ export default function App() {
   const heroStageY = useTransform(heroScrollProgress, [0, 1], [0, 36]);
   const heroStageScale = useTransform(heroScrollProgress, [0, 1], [1, 0.95]);
 
+  const showPortraitStatus = (msg: string) => {
+    setPortraitStatus(msg);
+    if (portraitStatusTimerRef.current !== null) {
+      window.clearTimeout(portraitStatusTimerRef.current);
+    }
+    portraitStatusTimerRef.current = window.setTimeout(() => {
+      setPortraitStatus('');
+    }, 2600);
+  };
+
+  const processPortraitFile = async (file: File) => {
+    try {
+      const dataUrl = await compressImageFileToDataUrl(file, 1200, 0.85);
+      let nextSnapshot: SiteConfig | null = null;
+      updateConfig((prev) => {
+        nextSnapshot = {
+          ...prev,
+          portrait: {
+            ...prev.portrait,
+            imageDataUrl: dataUrl,
+          },
+        };
+        return nextSnapshot;
+      });
+      if (nextSnapshot) {
+        void persistConfigToServer(nextSnapshot);
+      }
+      showPortraitStatus('Photo Updated');
+    } catch {
+      showPortraitStatus('Invalid image');
+    }
+  };
+
   const handleQuickPhotoUpload = async (
     e: React.ChangeEvent<HTMLInputElement>
   ) => {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
-    try {
-      const dataUrl = await compressImageFileToDataUrl(file, 1200, 0.88);
-      updateConfig((prev) => ({
-        ...prev,
-        portrait: {
-          ...prev.portrait,
-          imageDataUrl: dataUrl,
-        },
-      }));
-    } catch {
-      // Ignore invalid image files
-    }
+    await processPortraitFile(file);
   };
 
   const handleServicePhotoUpload = async (
@@ -779,6 +851,8 @@ export default function App() {
             onChange={updateConfig}
             onOpenEditor={openEditorSection}
             onUploadPhoto={() => quickPhotoInputRef.current?.click()}
+            onPhotoFileDrop={processPortraitFile}
+            photoStatus={portraitStatus}
             onContactClick={() =>
               setContactModalState({ open: true, subject: '' })
             }
@@ -791,7 +865,7 @@ export default function App() {
             key="hero"
             id="hero-brand"
             ref={heroSectionRef}
-            className="relative overflow-hidden pt-10 pb-16 lg:pt-14 lg:pb-20"
+            className="section-theme-neon-violet relative overflow-hidden pt-10 pb-16 lg:pt-14 lg:pb-20"
           >
             <InteractiveParticleField
               primaryBlue={config.theme.primaryBlue}
@@ -841,7 +915,7 @@ export default function App() {
                     <span
                       className="block mt-1"
                       style={{
-                        backgroundImage: `linear-gradient(95deg, ${config.theme.primaryPurple} 0%, #c084fc 50%, ${config.theme.primaryBlue} 100%)`,
+                        backgroundImage: `linear-gradient(95deg, #c084fc 0%, #a855f7 48%, #60a5fa 100%)`,
                         WebkitBackgroundClip: 'text',
                         backgroundClip: 'text',
                         color: 'transparent',
@@ -927,15 +1001,21 @@ export default function App() {
                       <Hero3DLogoSkeleton monogram={config.brand.monogram} />
                     }
                   >
-                    <Hero3DLogo
-                      monogram={config.brand.monogram}
-                      primaryBlue={config.theme.primaryBlue}
-                      primaryPurple={config.theme.primaryPurple}
-                      rotationSpeed={config.theme.rotationSpeed}
-                      glowIntensity={config.theme.glowIntensity}
-                      full3DSpin={config.theme.full3DSpin}
-                      floatIntensity={config.theme.floatIntensity}
-                    />
+                    <NearViewportMount
+                      fallback={
+                        <Hero3DLogoSkeleton monogram={config.brand.monogram} />
+                      }
+                    >
+                      <Hero3DLogo
+                        monogram={config.brand.monogram}
+                        primaryBlue={config.theme.primaryBlue}
+                        primaryPurple={config.theme.primaryPurple}
+                        rotationSpeed={config.theme.rotationSpeed}
+                        glowIntensity={config.theme.glowIntensity}
+                        full3DSpin={config.theme.full3DSpin}
+                        floatIntensity={config.theme.floatIntensity}
+                      />
+                    </NearViewportMount>
                   </ComponentErrorBoundary>
                   <p className="text-center text-xs text-slate-400 mt-1">
                     Drag to spin the 3D {config.brand.monogram} logo
@@ -978,12 +1058,12 @@ export default function App() {
             whileInView={{ opacity: 1, y: 0 }}
             viewport={SECTION_VIEWPORT}
             transition={{ duration: 0.55, ease: SECTION_EASE }}
-            className="py-16 lg:py-20"
+            className="section-theme-purple-blue py-16 lg:py-20"
           >
             <div className="max-w-7xl 2xl:max-w-[1520px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-12">
               <div className="text-center max-w-2xl mx-auto space-y-3 mb-12">
-                <div className="flex items-center justify-center gap-3 text-xs sm:text-sm font-medium text-slate-300">
-                  <span className="h-px w-8 bg-violet-400/50" />
+                <div className="flex items-center justify-center gap-3 text-xs sm:text-sm font-medium text-blue-200">
+                  <span className="h-px w-8 bg-blue-400/65" />
                   <InlineEditableText
                     value={config.services.kicker}
                     editMode={editMode}
@@ -994,7 +1074,7 @@ export default function App() {
                       }))
                     }
                   />
-                  <span className="h-px w-8 bg-violet-400/50" />
+                  <span className="h-px w-8 bg-blue-400/65" />
                 </div>
 
                 <h2 className="font-display text-3xl sm:text-4xl 2xl:text-[42px] font-bold text-white text-balance">
@@ -1011,7 +1091,11 @@ export default function App() {
                   <InlineEditableText
                     value={config.services.headingHighlight}
                     editMode={editMode}
-                    className="neon-gradient-text"
+                    className={
+                      editMode
+                        ? 'text-blue-300'
+                        : 'bg-gradient-to-r from-[#60a5fa] via-[#818cf8] to-[#a855f7] bg-clip-text text-transparent'
+                    }
                     onChange={(v) =>
                       updateConfig((c) => ({
                         ...c,
@@ -1082,7 +1166,7 @@ export default function App() {
                 {config.services.items.map((service, idx) => (
                   <Motion3DCard
                     key={service.id}
-                    delay={idx * 0.06}
+                    delay={Math.min(idx * 0.04, 0.16)}
                     enabled={config.theme.cardTilt3D}
                     onClick={() => setSelectedService(service)}
                     className="glass-service-card group relative rounded-2xl p-4 flex flex-col items-center text-center min-h-[260px] justify-between focus-visible:outline-2 focus-visible:outline-violet-400"
@@ -1291,7 +1375,7 @@ export default function App() {
             whileInView={{ opacity: 1, y: 0 }}
             viewport={SECTION_VIEWPORT}
             transition={{ duration: 0.55, ease: SECTION_EASE }}
-            className="py-16 lg:py-24"
+            className="section-theme-indigo py-16 lg:py-24"
           >
             <div className="max-w-7xl 2xl:max-w-[1520px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-12">
               <div className="grid grid-cols-1 md:grid-cols-12 gap-8 lg:gap-10 2xl:gap-14 items-center">
@@ -1305,22 +1389,31 @@ export default function App() {
                       />
                     }
                   >
-                    <Laptop3DShowcase
-                      monogram={config.brand.monogram}
-                      primaryBlue={config.theme.primaryBlue}
-                      primaryPurple={config.theme.primaryPurple}
-                      badgeText={config.about.hologramBadgeText}
-                      rotationSpeed={config.theme.rotationSpeed}
-                      floatIntensity={config.theme.floatIntensity}
-                    />
+                    <NearViewportMount
+                      fallback={
+                        <Laptop3DShowcaseSkeleton
+                          monogram={config.brand.monogram}
+                          badgeText={config.about.hologramBadgeText}
+                        />
+                      }
+                    >
+                      <Laptop3DShowcase
+                        monogram={config.brand.monogram}
+                        primaryBlue={config.theme.primaryBlue}
+                        primaryPurple={config.theme.primaryPurple}
+                        badgeText={config.about.hologramBadgeText}
+                        rotationSpeed={config.theme.rotationSpeed}
+                        floatIntensity={config.theme.floatIntensity}
+                      />
+                    </NearViewportMount>
                   </ComponentErrorBoundary>
                 </div>
 
                 {/* Center: About Me Bio & Specialties */}
                 <div className="md:col-span-7 lg:col-span-4 space-y-5">
                   <div className="flex flex-wrap items-center gap-3">
-                    <div className="flex items-center gap-2.5 text-xs sm:text-sm font-medium text-slate-300">
-                      <span className="h-px w-6 bg-violet-400/60" />
+                    <div className="flex items-center gap-2.5 text-xs sm:text-sm font-medium text-indigo-200">
+                      <span className="h-px w-6 bg-indigo-400/75" />
                       <InlineEditableText
                         value={config.about.kicker}
                         editMode={editMode}
@@ -1349,7 +1442,11 @@ export default function App() {
                     <InlineEditableText
                       value={config.about.headingHighlight}
                       editMode={editMode}
-                      className="neon-gradient-text"
+                      className={
+                        editMode
+                          ? 'text-indigo-200'
+                          : 'bg-gradient-to-r from-[#818cf8] via-[#60a5fa] to-[#c084fc] bg-clip-text text-transparent'
+                      }
                       onChange={(v) =>
                         updateConfig((c) => ({
                           ...c,
@@ -1496,7 +1593,7 @@ export default function App() {
             whileInView={{ opacity: 1, y: 0 }}
             viewport={SECTION_VIEWPORT}
             transition={{ duration: 0.55, ease: SECTION_EASE }}
-            className="py-16 lg:py-24"
+            className="section-theme-electric py-16 lg:py-24"
           >
             <div className="max-w-7xl 2xl:max-w-[1520px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-12">
               <div className="grid grid-cols-1 md:grid-cols-12 gap-8 lg:gap-10 2xl:gap-14 items-center">
@@ -1504,8 +1601,8 @@ export default function App() {
                 <div className="md:col-span-6 lg:col-span-4 space-y-5">
                   <div className="space-y-2">
                     <div className="flex flex-wrap items-center gap-3">
-                      <div className="flex items-center gap-2.5 text-xs sm:text-sm font-medium text-slate-300">
-                        <span className="h-px w-6 bg-violet-400/60" />
+                      <div className="flex items-center gap-2.5 text-xs sm:text-sm font-medium text-fuchsia-200/90">
+                        <span className="h-px w-6 bg-fuchsia-400/70" />
                         <InlineEditableText
                           value={config.testimonials.kicker}
                           editMode={editMode}
@@ -1653,8 +1750,8 @@ export default function App() {
                 <div id="contact" className="md:col-span-12 lg:col-span-4 space-y-5">
                   <div className="space-y-2">
                     <div className="flex flex-wrap items-center gap-3">
-                      <div className="flex items-center gap-2.5 text-xs sm:text-sm font-medium text-slate-300">
-                        <span className="h-px w-6 bg-violet-400/60" />
+                      <div className="flex items-center gap-2.5 text-xs sm:text-sm font-medium text-fuchsia-200/90">
+                        <span className="h-px w-6 bg-fuchsia-400/70" />
                         <InlineEditableText
                           value={config.contact.kicker}
                           editMode={editMode}
@@ -1682,7 +1779,11 @@ export default function App() {
                       <InlineEditableText
                         value={config.contact.headingHighlight}
                         editMode={editMode}
-                        className="neon-gradient-text"
+                        className={
+                          editMode
+                            ? 'text-violet-300'
+                            : 'bg-gradient-to-r from-[#c084fc] via-[#a855f7] to-[#60a5fa] bg-clip-text text-transparent'
+                        }
                         onChange={(v) =>
                           updateConfig((c) => ({
                             ...c,
@@ -1815,7 +1916,7 @@ export default function App() {
         />
 
         {/* TOP NAVIGATION BAR — Strictly adheres to 3-Zone Top Bar Contract */}
-        <header className="sticky top-0 z-40 bg-[#050311]/78 border-b border-white/[0.08]">
+        <header className="sticky top-0 z-40 bg-[#070316]/82 border-b border-violet-400/15">
           <div className="max-w-7xl 2xl:max-w-[1520px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-12 h-20 flex items-center justify-between gap-6 lg:gap-8">
             {/* Zone 1: Single-line Brand Wordmark */}
             <a
@@ -1965,7 +2066,7 @@ export default function App() {
           whileInView={{ opacity: 1, y: 0 }}
           viewport={SECTION_VIEWPORT}
           transition={{ duration: 0.5, ease: SECTION_EASE }}
-          className="relative z-10 border-t border-white/10 bg-[#04020d]/85"
+          className="relative z-10 border-t border-indigo-400/20 bg-[#050212]/90"
         >
           <div className="max-w-7xl 2xl:max-w-[1520px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-12 py-8">
             <div className="flex flex-col md:flex-row items-center justify-between gap-6">

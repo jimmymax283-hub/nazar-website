@@ -40,6 +40,9 @@ export const Hero3DLogo: React.FC<Hero3DLogoProps> = ({
     floatIntensity,
   });
   const rebuildTextureRef = useRef<(() => void) | null>(null);
+  const lastTexKeyRef = useRef(
+    `${monogram}|${primaryBlue}|${primaryPurple}|${glowIntensity}`
+  );
 
   useEffect(() => {
     configRef.current = {
@@ -51,7 +54,6 @@ export const Hero3DLogo: React.FC<Hero3DLogoProps> = ({
       full3DSpin,
       floatIntensity,
     };
-    rebuildTextureRef.current?.();
   }, [
     monogram,
     primaryBlue,
@@ -61,6 +63,13 @@ export const Hero3DLogo: React.FC<Hero3DLogoProps> = ({
     full3DSpin,
     floatIntensity,
   ]);
+
+  useEffect(() => {
+    const nextKey = `${monogram}|${primaryBlue}|${primaryPurple}|${glowIntensity}`;
+    if (nextKey === lastTexKeyRef.current) return;
+    lastTexKeyRef.current = nextKey;
+    rebuildTextureRef.current?.();
+  }, [monogram, primaryBlue, primaryPurple, glowIntensity]);
 
   useEffect(() => {
     const mount = containerRef.current;
@@ -419,21 +428,35 @@ export const Hero3DLogo: React.FC<Hero3DLogoProps> = ({
     let inViewport = true;
     let tabVisible = !document.hidden;
     let isRunning = false;
+    const prefersReducedMotion = window.matchMedia(
+      '(prefers-reduced-motion: reduce)'
+    ).matches;
 
-    // Attach original studio RoomEnvironment reflections right after first paint so colors match 100% without stalling startup
-    const envTimer = !isMobile
-      ? window.setTimeout(() => {
-          if (disposed) return;
-          try {
-            const pmremGenerator = new THREE.PMREMGenerator(renderer);
-            envTex = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
-            scene.environment = envTex;
-            pmremGenerator.dispose();
-          } catch {
-            // Keep direct lighting fallback
-          }
-        }, 40)
-      : undefined;
+    // Attach original studio RoomEnvironment reflections during browser idle time so startup & scroll never stutter
+    const buildEnv = () => {
+      if (disposed) return;
+      try {
+        const pmremGenerator = new THREE.PMREMGenerator(renderer);
+        envTex = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
+        scene.environment = envTex;
+        pmremGenerator.dispose();
+      } catch {
+        // Keep direct lighting fallback
+      }
+    };
+    let envIdleId: number | undefined;
+    let envTimer: number | undefined;
+    if (!isMobile) {
+      const win = window as Window & {
+        requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+        cancelIdleCallback?: (id: number) => void;
+      };
+      if (typeof win.requestIdleCallback === 'function') {
+        envIdleId = win.requestIdleCallback(buildEnv, { timeout: 350 });
+      } else {
+        envTimer = window.setTimeout(buildEnv, 140);
+      }
+    }
 
     const pauseLoop = () => {
       isRunning = false;
@@ -443,6 +466,15 @@ export const Hero3DLogo: React.FC<Hero3DLogoProps> = ({
 
     const resumeLoop = () => {
       if (disposed || isRunning || !inViewport || !tabVisible) return;
+      if (prefersReducedMotion) {
+        try {
+          renderer.render(scene, camera);
+        } catch {
+          disposed = true;
+          setWebglFailed(true);
+        }
+        return;
+      }
       isRunning = true;
       clock.getDelta();
       tick();
@@ -558,6 +590,11 @@ export const Hero3DLogo: React.FC<Hero3DLogoProps> = ({
     return () => {
       disposed = true;
       if (envTimer !== undefined) window.clearTimeout(envTimer);
+      if (envIdleId !== undefined) {
+        (
+          window as Window & { cancelIdleCallback?: (id: number) => void }
+        ).cancelIdleCallback?.(envIdleId);
+      }
       pauseLoop();
       intersectionObserver.disconnect();
       document.removeEventListener('visibilitychange', onVisibilityChange);

@@ -628,8 +628,9 @@ const ActiveVideoBackground: React.FC<{
   video: RecentWorkVideo;
   isPlaying: boolean;
   isMuted: boolean;
+  isInView: boolean;
   onEndedOrError: () => void;
-}> = ({ video, isPlaying, isMuted, onEndedOrError }) => {
+}> = ({ video, isPlaying, isMuted, isInView, onEndedOrError }) => {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const rawUrl = video.videoUrl.trim();
   const embedUrl = rawUrl ? getEmbedUrl(rawUrl) : null;
@@ -647,7 +648,7 @@ const ActiveVideoBackground: React.FC<{
     const el = videoRef.current;
     if (!el || !resolvedSrc || videoError) return;
     el.muted = isMuted;
-    if (isPlaying) {
+    if (isPlaying && isInView) {
       const p = el.play();
       if (p && typeof p.catch === 'function') {
         p.catch(() => {
@@ -658,7 +659,7 @@ const ActiveVideoBackground: React.FC<{
     } else {
       el.pause();
     }
-  }, [isPlaying, isMuted, resolvedSrc, videoError]);
+  }, [isPlaying, isMuted, isInView, resolvedSrc, videoError]);
 
   if (embedUrl) {
     return (
@@ -687,7 +688,7 @@ const ActiveVideoBackground: React.FC<{
           muted={isMuted}
           playsInline
           loop
-          preload="auto"
+          preload="metadata"
           onLoadedData={() => setIsBuffering(false)}
           onCanPlay={() => setIsBuffering(false)}
           onWaiting={() => setIsBuffering(true)}
@@ -763,7 +764,12 @@ const SlideThumbnailCard: React.FC<{
           poster={posterSrc}
           muted
           playsInline
-          preload="metadata"
+          preload={
+            resolvedVideoSrc.includes('1795905076140') ||
+            resolvedVideoSrc.includes('1795905085733')
+              ? 'none'
+              : 'metadata'
+          }
           onError={() => setThumbVideoError(true)}
           className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
         />
@@ -862,7 +868,34 @@ export const PortfolioCarouselSection: React.FC<{
     null
   );
   const [videoEditorOpen, setVideoEditorOpen] = useState(false);
+  const [isCarouselInView, setIsCarouselInView] = useState(false);
+  const [isTabVisible, setIsTabVisible] = useState(() =>
+    typeof document !== 'undefined' ? !document.hidden : true
+  );
+  const sectionRef = useRef<HTMLElement | null>(null);
   const swipeStartXRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    const el = sectionRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') {
+      setIsCarouselInView(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        setIsCarouselInView(Boolean(entries[0]?.isIntersecting));
+      },
+      { threshold: 0.05 }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    const onVisibility = () => setIsTabVisible(!document.hidden);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, []);
 
   const safeIdx = slides.length > 0 ? activeIdx % slides.length : 0;
   const orderedSlides = useMemo(() => {
@@ -894,6 +927,8 @@ export const PortfolioCarouselSection: React.FC<{
   }, [goToIndex, safeIdx]);
 
   const pauseAutoAdvance =
+    !isCarouselInView ||
+    !isTabVisible ||
     isHoverPaused ||
     Boolean(expandedVideo) ||
     videoEditorOpen ||
@@ -907,7 +942,7 @@ export const PortfolioCarouselSection: React.FC<{
       window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     if (prefersReduced) return;
 
-    const stepMs = 60;
+    const stepMs = 120;
     const increment = (stepMs / AUTO_ADVANCE_MS) * 100;
 
     const timer = window.setInterval(() => {
@@ -946,24 +981,25 @@ export const PortfolioCarouselSection: React.FC<{
 
   return (
     <motion.section
+      ref={sectionRef}
       id="portfolio"
       initial={{ opacity: 0, y: 24 }}
       whileInView={{ opacity: 1, y: 0 }}
       viewport={SECTION_VIEWPORT}
       transition={{ duration: 0.55, ease: SECTION_EASE }}
-      className="relative overflow-hidden py-16 lg:py-20"
+      className="section-theme-galaxy relative overflow-hidden py-16 lg:py-20"
     >
       <div className="relative z-10 max-w-7xl 2xl:max-w-[1520px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-12 space-y-8">
         {/* Clean Editorial Section Header */}
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-5">
           <div className="space-y-2">
-            <div className="flex items-center gap-2.5 text-xs sm:text-sm font-medium text-slate-300">
-              <span className="h-px w-6 bg-violet-400/60" />
+            <div className="flex items-center gap-2.5 text-xs sm:text-sm font-medium text-fuchsia-200/90">
+              <span className="h-px w-6 bg-fuchsia-400/75" />
               <span>{config.portfolio.kicker}</span>
             </div>
             <h2 className="font-display text-3xl sm:text-4xl font-bold text-white text-balance">
               {config.portfolio.headingPrefix}{' '}
-              <span className="neon-gradient-text">
+              <span className="bg-gradient-to-r from-[#c084fc] via-[#a855f7] to-[#818cf8] bg-clip-text text-transparent">
                 {config.portfolio.headingHighlight}
               </span>
             </h2>
@@ -1015,13 +1051,15 @@ export const PortfolioCarouselSection: React.FC<{
           tabIndex={0}
           aria-roledescription="carousel"
           aria-label="Our Latest Work and AI UGC Videos"
-          className="relative rounded-3xl overflow-hidden border border-violet-400/30 bg-[#070416] shadow-[0_28px_90px_rgba(0,0,0,0.82)] min-h-[500px] sm:min-h-[560px] lg:min-h-[580px] 2xl:min-h-[640px] flex flex-col justify-between focus-visible:outline-2 focus-visible:outline-violet-400"
+          className="relative rounded-3xl overflow-hidden border border-[#a855f7]/35 bg-[#09041b] shadow-[0_28px_90px_rgba(0,0,0,0.82)] min-h-[500px] sm:min-h-[560px] lg:min-h-[580px] 2xl:min-h-[640px] flex flex-col justify-between focus-visible:outline-2 focus-visible:outline-violet-400"
         >
-          {/* Top Slide Progress Line */}
-          <div className="absolute top-0 left-0 right-0 h-[3px] bg-white/10 z-30">
+          {/* Top Slide Progress Line (GPU scaleX) */}
+          <div className="absolute top-0 left-0 right-0 h-[3px] bg-white/10 z-30 overflow-hidden">
             <div
-              className="h-full bg-gradient-to-r from-blue-400 via-violet-400 to-amber-300 transition-[width] duration-75"
-              style={{ width: `${Math.min(100, Math.max(0, progressPct))}%` }}
+              className="h-full w-full origin-left bg-gradient-to-r from-blue-400 via-violet-400 to-amber-300 transition-transform duration-150 will-change-transform"
+              style={{
+                transform: `scaleX(${Math.min(1, Math.max(0, progressPct / 100))})`,
+              }}
             />
           </div>
 
@@ -1054,6 +1092,7 @@ export const PortfolioCarouselSection: React.FC<{
                     video={activeSlide.video}
                     isPlaying={isVideoPlaying}
                     isMuted={isVideoMuted}
+                    isInView={isCarouselInView && isTabVisible && !expandedVideo}
                     onEndedOrError={() => {}}
                   />
                 )}

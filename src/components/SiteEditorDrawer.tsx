@@ -359,6 +359,38 @@ export const SiteEditorDrawer: React.FC<SiteEditorDrawerProps> = ({
                 }
               />
 
+              {config.portrait.imageFit !== 'contain' && (
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-medium text-slate-300">
+                    Photo Focus Position
+                  </span>
+                  <div className="inline-flex items-center rounded-md bg-[#120d2c] border border-white/15 p-0.5 text-[11px]">
+                    {(['top', 'center', 'bottom'] as const).map((pos) => (
+                      <button
+                        key={pos}
+                        type="button"
+                        onClick={() =>
+                          onChange({
+                            ...config,
+                            portrait: {
+                              ...config.portrait,
+                              imagePosition: pos,
+                            },
+                          })
+                        }
+                        className={`px-2 py-0.5 rounded capitalize transition-colors ${
+                          (config.portrait.imagePosition || 'top') === pos
+                            ? 'bg-violet-600 text-white font-semibold'
+                            : 'text-slate-300 hover:text-white'
+                        }`}
+                      >
+                        {pos}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               <div>
                 <div className="flex justify-between text-[11px] mb-1">
                   <span className="text-slate-300">Scroll 3D Movement</span>

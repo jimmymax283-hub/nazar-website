@@ -38,6 +38,9 @@ export const Laptop3DShowcase: React.FC<Laptop3DShowcaseProps> = ({
     floatIntensity,
   });
   const updateTexturesRef = useRef<(() => void) | null>(null);
+  const lastTexKeyRef = useRef(
+    `${monogram}|${primaryBlue}|${primaryPurple}|${badgeText}`
+  );
 
   useEffect(() => {
     configRef.current = {
@@ -48,7 +51,6 @@ export const Laptop3DShowcase: React.FC<Laptop3DShowcaseProps> = ({
       rotationSpeed,
       floatIntensity,
     };
-    updateTexturesRef.current?.();
   }, [
     monogram,
     primaryBlue,
@@ -57,6 +59,13 @@ export const Laptop3DShowcase: React.FC<Laptop3DShowcaseProps> = ({
     rotationSpeed,
     floatIntensity,
   ]);
+
+  useEffect(() => {
+    const nextKey = `${monogram}|${primaryBlue}|${primaryPurple}|${badgeText}`;
+    if (nextKey === lastTexKeyRef.current) return;
+    lastTexKeyRef.current = nextKey;
+    updateTexturesRef.current?.();
+  }, [monogram, primaryBlue, primaryPurple, badgeText]);
 
   useEffect(() => {
     const mount = mountRef.current;
@@ -409,20 +418,34 @@ export const Laptop3DShowcase: React.FC<Laptop3DShowcaseProps> = ({
     let inViewport = true;
     let tabVisible = !document.hidden;
     let isRunning = false;
+    const prefersReducedMotion = window.matchMedia(
+      '(prefers-reduced-motion: reduce)'
+    ).matches;
 
-    const envTimer = !isMobile
-      ? window.setTimeout(() => {
-          if (disposed) return;
-          try {
-            const pmremGenerator = new THREE.PMREMGenerator(renderer);
-            envTex = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
-            scene.environment = envTex;
-            pmremGenerator.dispose();
-          } catch {
-            // Keep direct lighting fallback
-          }
-        }, 60)
-      : undefined;
+    const buildEnv = () => {
+      if (disposed) return;
+      try {
+        const pmremGenerator = new THREE.PMREMGenerator(renderer);
+        envTex = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
+        scene.environment = envTex;
+        pmremGenerator.dispose();
+      } catch {
+        // Keep direct lighting fallback
+      }
+    };
+    let envIdleId: number | undefined;
+    let envTimer: number | undefined;
+    if (!isMobile) {
+      const win = window as Window & {
+        requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+        cancelIdleCallback?: (id: number) => void;
+      };
+      if (typeof win.requestIdleCallback === 'function') {
+        envIdleId = win.requestIdleCallback(buildEnv, { timeout: 400 });
+      } else {
+        envTimer = window.setTimeout(buildEnv, 160);
+      }
+    }
 
     const pauseLoop = () => {
       isRunning = false;
@@ -432,6 +455,15 @@ export const Laptop3DShowcase: React.FC<Laptop3DShowcaseProps> = ({
 
     const resumeLoop = () => {
       if (disposed || isRunning || !inViewport || !tabVisible) return;
+      if (prefersReducedMotion) {
+        try {
+          renderer.render(scene, camera);
+        } catch {
+          disposed = true;
+          setWebglFailed(true);
+        }
+        return;
+      }
       isRunning = true;
       clock.getDelta();
       tick();
@@ -529,6 +561,11 @@ export const Laptop3DShowcase: React.FC<Laptop3DShowcaseProps> = ({
     return () => {
       disposed = true;
       if (envTimer !== undefined) window.clearTimeout(envTimer);
+      if (envIdleId !== undefined) {
+        (
+          window as Window & { cancelIdleCallback?: (id: number) => void }
+        ).cancelIdleCallback?.(envIdleId);
+      }
       pauseLoop();
       intersectionObserver.disconnect();
       document.removeEventListener('visibilitychange', onVisibilityChange);
