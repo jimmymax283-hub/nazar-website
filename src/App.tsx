@@ -256,16 +256,30 @@ function mergeSiteConfig(raw: unknown): SiteConfig {
         : safePortfolioProjects
       : DEFAULT_SITE_CONFIG.portfolio.projects;
 
+  const STALE_REEL1_URLS = new Set([
+    './videos/ugc-reel-1-1795991839643.mp4',
+    './videos/ugc-reel-1-1795987601513.mp4',
+  ]);
+  const DEFAULT_REEL1_URL =
+    DEFAULT_SITE_CONFIG.recentWork.videos[0]?.videoUrl ||
+    './videos/ugc-reel-1-1795905076140.mp4';
+
   const safeRecentVideos = (
     Array.isArray(parsed.recentWork?.videos) &&
     parsed.recentWork.videos.length > 0
       ? parsed.recentWork.videos.filter((v) => Boolean(v && typeof v === 'object'))
       : DEFAULT_SITE_CONFIG.recentWork.videos
   ).map((v) => {
-    const rawUrl = typeof v?.videoUrl === 'string' ? v.videoUrl : '';
+    const rawUrl = typeof v?.videoUrl === 'string' ? v.videoUrl.trim() : '';
+    const normalizedUrl = rawUrl.startsWith('/videos/') ? `.${rawUrl}` : rawUrl;
+    const healedUrl =
+      v?.id === 'ugc-reel-1' &&
+      (!normalizedUrl || STALE_REEL1_URLS.has(normalizedUrl))
+        ? DEFAULT_REEL1_URL
+        : normalizedUrl;
     return {
       ...v,
-      videoUrl: rawUrl.startsWith('/videos/') ? `.${rawUrl}` : rawUrl,
+      videoUrl: healedUrl,
     };
   });
 
@@ -475,7 +489,14 @@ export default function App() {
                 const remoteVideo =
                   remoteHydrated.recentWork.videos.find((rv) => rv.id === v.id) ||
                   remoteHydrated.recentWork.videos[idx];
-                if (!v.videoUrl && remoteVideo?.videoUrl) {
+                if (
+                  remoteVideo?.videoUrl &&
+                  (!v.videoUrl ||
+                    (v.id === 'ugc-reel-1' &&
+                      v.videoUrl !== remoteVideo.videoUrl &&
+                      (v.videoUrl.includes('1795991839643') ||
+                        v.videoUrl.includes('1795987601513'))))
+                ) {
                   return remoteVideo;
                 }
                 return v;
@@ -1748,24 +1769,24 @@ export default function App() {
     <MotionConfig reducedMotion="user">
       <div
         id="top"
-        className="relative min-h-screen bg-[#040915] text-slate-100 overflow-x-clip"
+        className="relative min-h-screen bg-[#030306] text-slate-100 overflow-x-clip"
       >
-        {/* Full-Screen Adjusted Artwork Background (Mobile, Laptop, Desktop & Projector) */}
+        {/* Full-Screen HD Background (Seamless Pure Black Studio Framing on All Screens) */}
         <div
           aria-hidden="true"
-          className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[#040915]"
+          className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[#030306] flex items-center justify-center"
         >
           <img
-            src="./assets/aistudio/Instagram_9915ed91.jpg"
+            src="./assets/aistudio/Carbon_Sliver_381fc44d.jpg"
             alt=""
             decoding="async"
             fetchPriority="high"
-            className="w-full h-full object-cover object-[50%_24%] sm:object-[50%_22%] lg:object-[50%_24%] brightness-[0.78] contrast-[1.06] saturate-[1.08] select-none"
+            className="w-full h-full object-cover object-[50%_30%] md:object-contain md:object-center contrast-[1.06] brightness-[0.86] saturate-[1.08] select-none"
           />
           <div
             className="absolute inset-0"
             style={{
-              background: `radial-gradient(circle at 50% 24%, transparent 16%, rgba(4, 7, 19, 0.5) 70%, rgba(4, 6, 17, 0.84) 100%), linear-gradient(180deg, rgba(5, 3, 17, 0.42) 0%, rgba(5, 3, 17, 0.34) 42%, rgba(5, 3, 17, 0.72) 100%)`,
+              background: `radial-gradient(ellipse 68% 72% at 50% 45%, rgba(3, 3, 6, 0.16) 0%, rgba(3, 3, 6, 0.68) 65%, rgba(3, 3, 6, 0.94) 100%), linear-gradient(180deg, rgba(3, 3, 6, 0.45) 0%, rgba(3, 3, 6, 0.25) 45%, rgba(3, 3, 6, 0.78) 100%)`,
             }}
           />
         </div>

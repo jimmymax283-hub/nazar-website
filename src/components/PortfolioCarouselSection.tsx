@@ -636,14 +636,16 @@ const ActiveVideoBackground: React.FC<{
   const resolvedSrc = useResolvedVideoSrc(embedUrl ? '' : rawUrl);
   const posterSrc = POSTER_MAP[video.posterKey] || skincarePoster;
   const [isBuffering, setIsBuffering] = useState(false);
+  const [videoError, setVideoError] = useState(false);
 
   useEffect(() => {
     setIsBuffering(false);
+    setVideoError(false);
   }, [resolvedSrc]);
 
   useEffect(() => {
     const el = videoRef.current;
-    if (!el || !resolvedSrc) return;
+    if (!el || !resolvedSrc || videoError) return;
     el.muted = isMuted;
     if (isPlaying) {
       const p = el.play();
@@ -656,7 +658,7 @@ const ActiveVideoBackground: React.FC<{
     } else {
       el.pause();
     }
-  }, [isPlaying, isMuted, resolvedSrc]);
+  }, [isPlaying, isMuted, resolvedSrc, videoError]);
 
   if (embedUrl) {
     return (
@@ -670,7 +672,7 @@ const ActiveVideoBackground: React.FC<{
     );
   }
 
-  if (resolvedSrc) {
+  if (resolvedSrc && !videoError) {
     return (
       <div className="absolute inset-0 bg-[radial-gradient(circle_at_62%_42%,rgba(124,58,237,0.22),rgba(6,3,18,0.98)_74%)] flex items-center justify-center">
         {isBuffering && isPlaying && (
@@ -692,6 +694,7 @@ const ActiveVideoBackground: React.FC<{
           onPlaying={() => setIsBuffering(false)}
           onError={() => {
             setIsBuffering(false);
+            setVideoError(true);
             onEndedOrError();
           }}
           className="w-full h-full object-contain lg:object-right lg:pr-10"
@@ -724,6 +727,11 @@ const SlideThumbnailCard: React.FC<{
     slide.kind === 'ugc-video'
       ? POSTER_MAP[slide.video.posterKey] || skincarePoster
       : '';
+  const [thumbVideoError, setThumbVideoError] = useState(false);
+
+  useEffect(() => {
+    setThumbVideoError(false);
+  }, [resolvedVideoSrc]);
 
   return (
     <button
@@ -749,13 +757,14 @@ const SlideThumbnailCard: React.FC<{
             />
           </div>
         )
-      ) : resolvedVideoSrc && !embedUrl ? (
+      ) : resolvedVideoSrc && !embedUrl && !thumbVideoError ? (
         <video
           src={withFirstFrameHint(resolvedVideoSrc)}
           poster={posterSrc}
           muted
           playsInline
           preload="metadata"
+          onError={() => setThumbVideoError(true)}
           className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
         />
       ) : (
