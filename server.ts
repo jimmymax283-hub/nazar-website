@@ -279,7 +279,33 @@ function getReadableErrorInfo(err: unknown): {
 
 const SITE_CONFIG_DIR = path.resolve(__dirname, 'data');
 const SITE_CONFIG_FILE = path.join(SITE_CONFIG_DIR, 'site-config.json');
+const SITE_CONFIG_BACKUP_FILE = path.join(
+  SITE_CONFIG_DIR,
+  'site-config.backup.json'
+);
 const PUBLIC_SITE_CONFIG_FILE = path.resolve(__dirname, 'public', 'site-config.json');
+
+function countConfigImages(cfg: Record<string, unknown> | null | undefined): number {
+  if (!cfg || typeof cfg !== 'object') return 0;
+  let count = 0;
+  const portrait = cfg.portrait as { imageDataUrl?: unknown } | undefined;
+  if (typeof portrait?.imageDataUrl === 'string' && portrait.imageDataUrl.trim()) {
+    count += 1;
+  }
+  const services = cfg.services as { items?: Array<{ imageUrl?: unknown }> } | undefined;
+  if (Array.isArray(services?.items)) {
+    for (const item of services.items) {
+      if (typeof item?.imageUrl === 'string' && item.imageUrl.trim()) count += 1;
+    }
+  }
+  const portfolio = cfg.portfolio as { projects?: Array<{ imageUrl?: unknown }> } | undefined;
+  if (Array.isArray(portfolio?.projects)) {
+    for (const proj of portfolio.projects) {
+      if (typeof proj?.imageUrl === 'string' && proj.imageUrl.trim()) count += 1;
+    }
+  }
+  return count;
+}
 
 async function startServer() {
   const app = express();
@@ -330,15 +356,57 @@ async function startServer() {
       return;
     }
     try {
-      const serialized = JSON.stringify(incoming, null, 2);
+      const incomingImages = countConfigImages(incoming);
       fs.mkdirSync(SITE_CONFIG_DIR, { recursive: true });
+
+      // Protect existing images in backup before overwriting with an image-less config
+      if (incomingImages === 0 && fs.existsSync(SITE_CONFIG_FILE)) {
+        try {
+          const existingRaw = fs.readFileSync(SITE_CONFIG_FILE, 'utf-8');
+          const existingParsed = JSON.parse(existingRaw) as Record<string, unknown>;
+          if (countConfigImages(existingParsed) > 0) {
+            fs.writeFileSync(SITE_CONFIG_BACKUP_FILE, existingRaw, 'utf-8');
+          }
+        } catch {
+          // Ignore backup check error
+        }
+      }
+
+      const serialized = JSON.stringify(incoming, null, 2);
       fs.writeFileSync(SITE_CONFIG_FILE, serialized, 'utf-8');
+      if (incomingImages > 0) {
+        fs.writeFileSync(SITE_CONFIG_BACKUP_FILE, serialized, 'utf-8');
+      }
       fs.mkdirSync(path.dirname(PUBLIC_SITE_CONFIG_FILE), { recursive: true });
       fs.writeFileSync(PUBLIC_SITE_CONFIG_FILE, serialized, 'utf-8');
       res.json({ ok: true, savedAt: new Date().toISOString() });
     } catch (err) {
       console.error('Failed to write site-config.json:', err);
       res.status(500).json({ error: 'Unable to save website configuration.' });
+    }
+  });
+
+  app.post('/api/restore-backup', (_req, res) => {
+    try {
+      const sourceFile = fs.existsSync(SITE_CONFIG_BACKUP_FILE)
+        ? SITE_CONFIG_BACKUP_FILE
+        : fs.existsSync(PUBLIC_SITE_CONFIG_FILE)
+          ? PUBLIC_SITE_CONFIG_FILE
+          : null;
+      if (!sourceFile) {
+        res.status(404).json({ error: 'No saved backup found.' });
+        return;
+      }
+      const raw = fs.readFileSync(sourceFile, 'utf-8');
+      const parsed = JSON.parse(raw);
+      fs.mkdirSync(SITE_CONFIG_DIR, { recursive: true });
+      fs.writeFileSync(SITE_CONFIG_FILE, raw, 'utf-8');
+      fs.mkdirSync(path.dirname(PUBLIC_SITE_CONFIG_FILE), { recursive: true });
+      fs.writeFileSync(PUBLIC_SITE_CONFIG_FILE, raw, 'utf-8');
+      res.json({ ok: true, config: parsed });
+    } catch (err) {
+      console.error('Failed to restore backup:', err);
+      res.status(500).json({ error: 'Unable to restore backup configuration.' });
     }
   });
 

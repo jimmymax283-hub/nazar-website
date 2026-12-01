@@ -159,10 +159,7 @@ function buildStaticKnowledgeReply(query: string, config: SiteConfig): string {
   }
 
   if (q.includes('portfolio') || q.includes('result') || q.includes('work') || q.includes('case')) {
-    const items = config.portfolio.projects
-      .map((p) => `- **${p.title}** (${p.client}): **${p.metric}** — ${p.outcome}`)
-      .join('\n');
-    return `### Our Latest Work & Results\n${items}\n\nClick any card in the **Portfolio** section to read more, or message **${config.contact.phone}**.`;
+    return `### How We Help Clients Grow\nWe work with brands on **Meta Ads**, **Social Media Marketing**, **Shopify Stores**, **Video Editing**, and **AI Creative Content**.\n\nMessage **${config.contact.phone}** or click **Book a Call** below to see relevant examples for your business.`;
   }
 
   if (q.includes('contact') || q.includes('phone') || q.includes('number') || q.includes('whatsapp') || q.includes('email') || q.includes('gmail') || q.includes('quote') || q.includes('price') || q.includes('book') || q.includes('call')) {

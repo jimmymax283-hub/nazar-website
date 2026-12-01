@@ -35,11 +35,6 @@
         "visible": true
       },
       {
-        "id": "portfolio",
-        "label": "Latest Work Portfolio",
-        "visible": true
-      },
-      {
         "id": "about",
         "label": "About & 3D Laptop",
         "visible": true

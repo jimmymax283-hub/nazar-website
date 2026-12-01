@@ -44,7 +44,6 @@ import {
 } from './components/VisualGraphics';
 import { Motion3DCard } from './components/Motion3DCard';
 import { InlineEditableText } from './components/InlineEditableText';
-import { PortfolioCarouselSection } from './components/PortfolioCarouselSection';
 import {
   Hero3DLogoSkeleton,
   Laptop3DShowcaseSkeleton,
@@ -153,11 +152,6 @@ const ServiceDetailModal = lazyWithRetry(
     })),
   NullFallbackComponent
 );
-const PortfolioModal = lazyWithRetry(
-  () =>
-    import('./components/Modals').then((m) => ({ default: m.PortfolioModal })),
-  NullFallbackComponent
-);
 const AboutModal = lazyWithRetry(
   () => import('./components/Modals').then((m) => ({ default: m.AboutModal })),
   NullFallbackComponent
@@ -248,7 +242,8 @@ function mergeSiteConfig(raw: unknown): SiteConfig {
           (s: SectionLayoutItem) =>
             Boolean(s && typeof s === 'object' && s.id) &&
             s.id !== 'location-map' &&
-            s.id !== 'recent-work'
+            s.id !== 'recent-work' &&
+            s.id !== 'portfolio'
         )
       : [];
   const existingIds = new Set(savedSections.map((s: SectionLayoutItem) => s.id));
@@ -257,22 +252,10 @@ function mergeSiteConfig(raw: unknown): SiteConfig {
       (s.id === 'front-portrait' || s.id === 'hero') &&
       !existingIds.has(s.id)
   );
-  const rawMergedSections =
+  const mergedSections =
     savedSections.length > 0
       ? [...frontDefaults, ...savedSections]
       : DEFAULT_SITE_CONFIG.layout.sections;
-
-  const portfolioEntry = rawMergedSections.find((s) => s.id === 'portfolio');
-  const withoutPortfolio = rawMergedSections.filter((s) => s.id !== 'portfolio');
-  const servicesIdx = withoutPortfolio.findIndex((s) => s.id === 'services');
-  const mergedSections = [...withoutPortfolio];
-  if (portfolioEntry) {
-    if (servicesIdx >= 0) {
-      mergedSections.splice(servicesIdx + 1, 0, portfolioEntry);
-    } else {
-      mergedSections.push(portfolioEntry);
-    }
-  }
 
   const videoEditingDefault =
     DEFAULT_SITE_CONFIG.services.items.find(
@@ -665,6 +648,21 @@ export default function App() {
                 return proj;
               });
 
+              const mergedPortrait =
+                !prev.portrait.imageDataUrl && remoteHydrated.portrait.imageDataUrl
+                  ? {
+                      ...prev.portrait,
+                      imageDataUrl: remoteHydrated.portrait.imageDataUrl,
+                      imageFit:
+                        remoteHydrated.portrait.imageFit || prev.portrait.imageFit,
+                      imagePosition:
+                        remoteHydrated.portrait.imagePosition ||
+                        prev.portrait.imagePosition,
+                    }
+                  : prev.portrait;
+
+              const portraitChanged =
+                mergedPortrait.imageDataUrl !== prev.portrait.imageDataUrl;
               const videosChanged = mergedVideos.some(
                 (v, i) => v.videoUrl !== prev.recentWork.videos[i]?.videoUrl
               );
@@ -675,11 +673,17 @@ export default function App() {
                 (p, i) => p.imageUrl !== prev.portfolio.projects[i]?.imageUrl
               );
 
-              if (!videosChanged && !servicesChanged && !projectsChanged) {
+              if (
+                !portraitChanged &&
+                !videosChanged &&
+                !servicesChanged &&
+                !projectsChanged
+              ) {
                 return prev;
               }
               return {
                 ...prev,
+                portrait: mergedPortrait,
                 services: { ...prev.services, items: mergedServices },
                 portfolio: { ...prev.portfolio, projects: mergedProjects },
                 recentWork: { ...prev.recentWork, videos: mergedVideos },
@@ -768,10 +772,6 @@ export default function App() {
   // Interactive modals
   const [introOpen, setIntroOpen] = useState(false);
   const [selectedService, setSelectedService] = useState<ServiceItem | null>(null);
-  const [portfolioModalState, setPortfolioModalState] = useState<{
-    open: boolean;
-    projectId: string | null;
-  }>({ open: false, projectId: null });
   const [aboutModalOpen, setAboutModalOpen] = useState(false);
   const [contactModalState, setContactModalState] = useState<{
     open: boolean;
@@ -784,8 +784,6 @@ export default function App() {
   const quickPhotoInputRef = useRef<HTMLInputElement | null>(null);
   const servicePhotoInputRef = useRef<HTMLInputElement | null>(null);
   const uploadingServiceIdRef = useRef<string | null>(null);
-  const portfolioPhotoInputRef = useRef<HTMLInputElement | null>(null);
-  const uploadingProjectIdRef = useRef<string | null>(null);
 
   const showPortraitStatus = (msg: string) => {
     setPortraitStatus(msg);
@@ -857,37 +855,6 @@ export default function App() {
       // Ignore invalid image files
     } finally {
       uploadingServiceIdRef.current = null;
-    }
-  };
-
-  const handlePortfolioPhotoUpload = async (
-    e: React.ChangeEvent<HTMLInputElement>
-  ) => {
-    const file = e.target.files?.[0];
-    const targetId = uploadingProjectIdRef.current;
-    e.target.value = '';
-    if (!file || !targetId) return;
-    try {
-      const dataUrl = await compressImageFileToDataUrl(file, 960, 0.86);
-      updateConfig((prev) => ({
-        ...prev,
-        portfolio: {
-          ...prev.portfolio,
-          projects: prev.portfolio.projects.map((proj) =>
-            proj.id === targetId
-              ? {
-                  ...proj,
-                  imageUrl: dataUrl,
-                  imageFit: 'contain',
-                }
-              : proj
-          ),
-        },
-      }));
-    } catch {
-      // Ignore invalid image files
-    } finally {
-      uploadingProjectIdRef.current = null;
     }
   };
 
@@ -1624,37 +1591,6 @@ export default function App() {
         );
 
       case 'portfolio':
-        return (
-          <ComponentErrorBoundary key="portfolio" fallback={null}>
-            <PortfolioCarouselSection
-              config={config}
-              editMode={editMode}
-              onOpenProjectModal={(projectId) =>
-                setPortfolioModalState({ open: true, projectId })
-              }
-              onOpenPortfolioEditor={() => openEditorSection('portfolio')}
-              onUploadProjectImage={(projectId) => {
-                uploadingProjectIdRef.current = projectId;
-                portfolioPhotoInputRef.current?.click();
-              }}
-              onRequestUgc={() =>
-                setContactModalState({
-                  open: true,
-                  subject: 'Short Video Production',
-                })
-              }
-              onUpdateRecentWork={async (nextRecentWork) => {
-                const nextConfig: SiteConfig = {
-                  ...config,
-                  recentWork: nextRecentWork,
-                };
-                updateConfig(nextConfig);
-                await persistConfigToServer(nextConfig);
-              }}
-            />
-          </ComponentErrorBoundary>
-        );
-
       case 'recent-work':
         return null;
 
@@ -1981,13 +1917,6 @@ export default function App() {
           onChange={handleServicePhotoUpload}
           className="hidden"
         />
-        <input
-          ref={portfolioPhotoInputRef}
-          type="file"
-          accept="image/*"
-          onChange={handlePortfolioPhotoUpload}
-          className="hidden"
-        />
 
         {/* TOP NAVIGATION BAR — Strictly adheres to 3-Zone Top Bar Contract */}
         <header className="sticky top-0 z-40 bg-[#070316]/82 border-b border-violet-400/15">
@@ -2011,12 +1940,6 @@ export default function App() {
                 className="hover:text-white transition-colors whitespace-nowrap shrink-0 py-1 border-b-2 border-transparent hover:border-violet-400"
               >
                 Services
-              </a>
-              <a
-                href="#portfolio"
-                className="hover:text-white transition-colors whitespace-nowrap shrink-0 py-1 border-b-2 border-transparent hover:border-violet-400"
-              >
-                Portfolio
               </a>
               <a
                 href="#about"
@@ -2070,7 +1993,6 @@ export default function App() {
             <div className="md:hidden px-6 pb-5 pt-2 border-t border-white/10 bg-[#08051a] space-y-2">
               {[
                 { label: 'Services', href: '#services' },
-                { label: 'Portfolio', href: '#portfolio' },
                 { label: 'About', href: '#about' },
                 { label: 'Reviews', href: '#testimonials' },
                 { label: 'Contact', href: '#contact' },
@@ -2194,12 +2116,6 @@ export default function App() {
                   className="hover:text-white transition-colors"
                 >
                   Services
-                </a>
-                <a
-                  href="#portfolio"
-                  className="hover:text-white transition-colors"
-                >
-                  Portfolio
                 </a>
                 <a href="#about" className="hover:text-white transition-colors">
                   About
@@ -2355,21 +2271,6 @@ export default function App() {
               />
             )}
 
-            {portfolioModalState.open && (
-              <PortfolioModal
-                projects={config.portfolio.projects}
-                ugcVideos={config.recentWork.videos}
-                initialProjectId={portfolioModalState.projectId}
-                monogram={config.brand.monogram}
-                onClose={() =>
-                  setPortfolioModalState({ open: false, projectId: null })
-                }
-                onInquire={(projTitle) =>
-                  setContactModalState({ open: true, subject: projTitle })
-                }
-              />
-            )}
-
             {aboutModalOpen && (
               <AboutModal
                 config={config}
@@ -2392,6 +2293,44 @@ export default function App() {
                 activeTab={editorTab}
                 onTabChange={setEditorTab}
                 onChange={updateConfig}
+                onRestoreBackup={async () => {
+                  try {
+                    const res = await fetch('./api/restore-backup', {
+                      method: 'POST',
+                    });
+                    if (res.ok) {
+                      const data = (await res.json()) as {
+                        config?: Record<string, unknown>;
+                      };
+                      if (data?.config) {
+                        const hydrated = mergeSiteConfig(data.config);
+                        updateConfig(hydrated);
+                        return true;
+                      }
+                    }
+                  } catch {
+                    // Fallback to static site-config.json
+                  }
+                  try {
+                    const staticRes = await fetch('./site-config.json', {
+                      cache: 'no-cache',
+                    });
+                    if (staticRes.ok) {
+                      const staticData = (await staticRes.json()) as Record<
+                        string,
+                        unknown
+                      >;
+                      if (staticData && staticData.brand) {
+                        const hydrated = mergeSiteConfig(staticData);
+                        updateConfig(hydrated);
+                        return true;
+                      }
+                    }
+                  } catch {
+                    // Ignore fallback failure
+                  }
+                  return false;
+                }}
                 onReset={() => {
                   try {
                     localStorage.removeItem(STORAGE_KEY);

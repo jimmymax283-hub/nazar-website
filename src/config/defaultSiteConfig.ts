@@ -24,7 +24,6 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
       { id: 'front-portrait', label: 'Front Full Image', visible: true },
       { id: 'hero', label: 'Hero & 3D NJ Logo', visible: true },
       { id: 'services', label: 'Our Services', visible: true },
-      { id: 'portfolio', label: 'Latest Work Portfolio', visible: true },
       { id: 'about', label: 'About & 3D Laptop', visible: true },
       {
         id: 'testimonials-contact',

@@ -28,6 +28,7 @@ interface SiteEditorDrawerProps {
   activeTab: EditorSectionKey;
   onTabChange: (tab: EditorSectionKey) => void;
   onChange: (next: SiteConfig) => void;
+  onRestoreBackup?: () => Promise<boolean> | boolean | void;
   onReset: () => void;
   onClose: () => void;
 }
@@ -38,7 +39,6 @@ const TABS: { key: EditorSectionKey; label: string }[] = [
   { key: 'hero', label: 'Hero' },
   { key: 'services', label: 'Services' },
   { key: 'about', label: 'About' },
-  { key: 'portfolio', label: 'Portfolio' },
   { key: 'testimonials', label: 'Reviews' },
   { key: 'contact', label: 'Contact & Map' },
   { key: 'layout', label: 'Layout' },
@@ -78,6 +78,7 @@ export const SiteEditorDrawer: React.FC<SiteEditorDrawerProps> = ({
   activeTab,
   onTabChange,
   onChange,
+  onRestoreBackup,
   onReset,
   onClose,
 }) => {
@@ -88,6 +89,8 @@ export const SiteEditorDrawer: React.FC<SiteEditorDrawerProps> = ({
   const portfolioImageInputRef = useRef<HTMLInputElement | null>(null);
   const uploadingProjectIdxRef = useRef<number | null>(null);
   const [importError, setImportError] = useState('');
+  const [confirmReset, setConfirmReset] = useState(false);
+  const [restoreStatus, setRestoreStatus] = useState('');
 
   const handlePortraitUpload = async (
     e: React.ChangeEvent<HTMLInputElement>
@@ -2042,34 +2045,80 @@ export const SiteEditorDrawer: React.FC<SiteEditorDrawerProps> = ({
         )}
       </div>
 
-      {/* Footer Actions: Export / Import / Reset */}
+      {/* Footer Actions: Restore / Export / Import / Safe Reset */}
       <div className="p-4 border-t border-white/10 bg-white/[0.02] space-y-2.5">
         {importError && (
           <p className="text-[11px] text-rose-400">{importError}</p>
         )}
-        <div className="grid grid-cols-3 gap-2">
+        {restoreStatus && (
+          <p className="text-[11px] text-emerald-300 font-medium">{restoreStatus}</p>
+        )}
+        {onRestoreBackup && (
           <button
             type="button"
-            onClick={handleExport}
-            className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs font-medium text-white transition-colors"
+            onClick={async () => {
+              setRestoreStatus('Restoring saved images...');
+              const ok = await onRestoreBackup();
+              setRestoreStatus(
+                ok ? 'Saved images & layout restored!' : 'No backup found.'
+              );
+              window.setTimeout(() => setRestoreStatus(''), 2800);
+            }}
+            className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-400/35 text-xs font-semibold text-emerald-200 transition-colors"
           >
-            <Download className="w-3.5 h-3.5" /> Export
+            <ImageIcon className="w-3.5 h-3.5" /> Restore Saved Images & Backup
           </button>
-          <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs font-medium text-white transition-colors"
-          >
-            <Upload className="w-3.5 h-3.5" /> Import
-          </button>
-          <button
-            type="button"
-            onClick={onReset}
-            className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/25 text-xs font-medium text-rose-200 transition-colors"
-          >
-            <RotateCcw className="w-3.5 h-3.5" /> Reset
-          </button>
-        </div>
+        )}
+        {confirmReset ? (
+          <div className="p-2.5 rounded-lg bg-rose-950/50 border border-rose-400/35 space-y-2">
+            <p className="text-[11px] text-rose-200 font-medium">
+              Reset all text & remove custom photos?
+            </p>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setConfirmReset(false)}
+                className="px-3 py-1.5 rounded-md bg-white/10 hover:bg-white/20 text-xs font-medium text-white transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setConfirmReset(false);
+                  onReset();
+                }}
+                className="px-3 py-1.5 rounded-md bg-rose-600 hover:bg-rose-500 text-xs font-semibold text-white transition-colors"
+              >
+                Yes, Reset
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="grid grid-cols-3 gap-2">
+            <button
+              type="button"
+              onClick={handleExport}
+              className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs font-medium text-white transition-colors"
+            >
+              <Download className="w-3.5 h-3.5" /> Export
+            </button>
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs font-medium text-white transition-colors"
+            >
+              <Upload className="w-3.5 h-3.5" /> Import
+            </button>
+            <button
+              type="button"
+              onClick={() => setConfirmReset(true)}
+              className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/25 text-xs font-medium text-rose-200 transition-colors"
+            >
+              <RotateCcw className="w-3.5 h-3.5" /> Reset
+            </button>
+          </div>
+        )}
         <input
           ref={fileInputRef}
           type="file"
