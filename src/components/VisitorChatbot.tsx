@@ -27,7 +27,7 @@ interface VisitorChatbotProps {
 const STARTER_QUESTIONS = [
   'What services do you offer?',
   'How do Facebook & Instagram ads work?',
-  'How can I get more Shopify sales?',
+  'How does SEO Optimization bring traffic?',
   'Tips for better Reels & video edits',
   'How does online marketing help my business?',
   'How do I contact (+92 3098059749)?',
@@ -248,7 +248,28 @@ export const VisitorChatbot: React.FC<VisitorChatbotProps> = ({
     setIsStreaming(true);
 
     try {
-      const response = await fetch('/api/chat', {
+      const host = typeof window !== 'undefined' ? window.location.hostname : '';
+      const isStaticHost =
+        typeof window !== 'undefined' &&
+        (window.location.protocol === 'file:' ||
+          host.endsWith('.github.io') ||
+          host.endsWith('.pages.dev') ||
+          host.endsWith('.netlify.app') ||
+          host.endsWith('.vercel.app') ||
+          host.endsWith('.gitlab.io') ||
+          host.endsWith('.bitbucket.io'));
+
+      if (isStaticHost) {
+        const staticReply = buildStaticKnowledgeReply(trimmed, config);
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === botMsgId ? { ...m, text: staticReply } : m
+          )
+        );
+        return;
+      }
+
+      const response = await fetch('./api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

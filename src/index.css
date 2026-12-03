@@ -70,52 +70,52 @@
   }
 }
 
-/* Distinct Per-Section Color Atmospheres (Reference Palette: Royal, Neon Violet, Purple Blue, Galaxy, Indigo Glow, Electric Purple) */
+/* Distinct Per-Section Color Atmospheres (Translucent so animated background video remains vivid) */
 .section-theme-royal {
   background:
-    radial-gradient(ellipse 65% 60% at 18% 28%, rgba(79, 28, 230, 0.2), transparent 70%),
-    radial-gradient(ellipse 55% 55% at 85% 70%, rgba(37, 99, 235, 0.16), transparent 68%),
-    linear-gradient(180deg, rgba(12, 6, 38, 0.46) 0%, rgba(8, 6, 28, 0.28) 55%, rgba(10, 5, 32, 0.44) 100%);
+    radial-gradient(ellipse 65% 60% at 18% 28%, rgba(79, 28, 230, 0.16), transparent 70%),
+    radial-gradient(ellipse 55% 55% at 85% 70%, rgba(37, 99, 235, 0.12), transparent 68%),
+    linear-gradient(180deg, rgba(12, 6, 38, 0.24) 0%, rgba(8, 6, 28, 0.14) 55%, rgba(10, 5, 32, 0.24) 100%);
   border-bottom: 1px solid rgba(99, 102, 241, 0.18);
 }
 
 .section-theme-neon-violet {
   background:
-    radial-gradient(ellipse 60% 60% at 22% 45%, rgba(124, 58, 237, 0.22), transparent 68%),
-    radial-gradient(ellipse 50% 55% at 82% 32%, rgba(192, 132, 252, 0.16), transparent 66%),
-    linear-gradient(180deg, rgba(16, 5, 42, 0.44) 0%, rgba(12, 4, 34, 0.3) 50%, rgba(8, 5, 30, 0.46) 100%);
+    radial-gradient(ellipse 60% 60% at 22% 45%, rgba(124, 58, 237, 0.16), transparent 68%),
+    radial-gradient(ellipse 50% 55% at 82% 32%, rgba(192, 132, 252, 0.12), transparent 66%),
+    linear-gradient(180deg, rgba(16, 5, 42, 0.24) 0%, rgba(12, 4, 34, 0.14) 50%, rgba(8, 5, 30, 0.24) 100%);
   border-bottom: 1px solid rgba(168, 85, 247, 0.2);
 }
 
 .section-theme-purple-blue {
   background:
-    radial-gradient(ellipse 62% 58% at 50% 15%, rgba(37, 99, 235, 0.2), transparent 68%),
-    radial-gradient(ellipse 52% 52% at 84% 82%, rgba(67, 56, 202, 0.2), transparent 68%),
-    linear-gradient(180deg, rgba(6, 12, 44, 0.5) 0%, rgba(10, 14, 50, 0.42) 52%, rgba(12, 8, 40, 0.48) 100%);
+    radial-gradient(ellipse 62% 58% at 50% 15%, rgba(37, 99, 235, 0.16), transparent 68%),
+    radial-gradient(ellipse 52% 52% at 84% 82%, rgba(67, 56, 202, 0.16), transparent 68%),
+    linear-gradient(180deg, rgba(6, 12, 44, 0.26) 0%, rgba(10, 14, 50, 0.18) 52%, rgba(12, 8, 40, 0.24) 100%);
   border-bottom: 1px solid rgba(59, 130, 246, 0.2);
 }
 
 .section-theme-galaxy {
   background:
-    radial-gradient(ellipse 60% 60% at 75% 24%, rgba(168, 85, 247, 0.2), transparent 68%),
-    radial-gradient(ellipse 55% 50% at 18% 76%, rgba(46, 16, 101, 0.34), transparent 70%),
-    linear-gradient(180deg, rgba(20, 8, 50, 0.48) 0%, rgba(28, 10, 64, 0.4) 50%, rgba(14, 6, 40, 0.5) 100%);
+    radial-gradient(ellipse 60% 60% at 75% 24%, rgba(168, 85, 247, 0.16), transparent 68%),
+    radial-gradient(ellipse 55% 50% at 18% 76%, rgba(46, 16, 101, 0.24), transparent 70%),
+    linear-gradient(180deg, rgba(20, 8, 50, 0.26) 0%, rgba(28, 10, 64, 0.18) 50%, rgba(14, 6, 40, 0.26) 100%);
   border-bottom: 1px solid rgba(168, 85, 247, 0.2);
 }
 
 .section-theme-indigo {
   background:
-    radial-gradient(ellipse 60% 55% at 24% 48%, rgba(49, 46, 129, 0.28), transparent 68%),
-    radial-gradient(ellipse 52% 50% at 82% 50%, rgba(124, 58, 237, 0.16), transparent 68%),
-    linear-gradient(180deg, rgba(10, 10, 42, 0.5) 0%, rgba(18, 14, 58, 0.42) 50%, rgba(14, 7, 38, 0.5) 100%);
+    radial-gradient(ellipse 60% 55% at 24% 48%, rgba(49, 46, 129, 0.2), transparent 68%),
+    radial-gradient(ellipse 52% 50% at 82% 50%, rgba(124, 58, 237, 0.12), transparent 68%),
+    linear-gradient(180deg, rgba(10, 10, 42, 0.26) 0%, rgba(18, 14, 58, 0.18) 50%, rgba(14, 7, 38, 0.26) 100%);
   border-bottom: 1px solid rgba(99, 102, 241, 0.2);
 }
 
 .section-theme-electric {
   background:
-    radial-gradient(ellipse 58% 55% at 78% 35%, rgba(168, 85, 247, 0.22), transparent 68%),
-    radial-gradient(ellipse 55% 55% at 20% 70%, rgba(79, 28, 230, 0.2), transparent 68%),
-    linear-gradient(180deg, rgba(20, 8, 48, 0.48) 0%, rgba(26, 9, 54, 0.42) 55%, rgba(8, 4, 22, 0.62) 100%);
+    radial-gradient(ellipse 58% 55% at 78% 35%, rgba(168, 85, 247, 0.16), transparent 68%),
+    radial-gradient(ellipse 55% 55% at 20% 70%, rgba(79, 28, 230, 0.16), transparent 68%),
+    linear-gradient(180deg, rgba(20, 8, 48, 0.26) 0%, rgba(26, 9, 54, 0.2) 55%, rgba(8, 4, 22, 0.42) 100%);
 }
 
 /* Custom utility classes for neon glassmorphism & energy waves */

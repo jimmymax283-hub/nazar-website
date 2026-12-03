@@ -71,7 +71,7 @@ export const Motion3DCard: React.FC<Motion3DCardProps> = ({
       onPointerLeave={tiltActive ? handlePointerLeave : undefined}
       initial={{ opacity: 0, y: 18 }}
       whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: 0.12 }}
+      viewport={{ once: true, amount: 'some' }}
       transition={{ duration: 0.45, delay, ease: CARD_EASE }}
       style={
         tiltActive

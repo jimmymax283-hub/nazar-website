@@ -125,7 +125,7 @@ const HeroParallaxStage: React.FC<{
       ref={stageRef}
       initial={{ opacity: 0, y: 20 }}
       whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: 0.15 }}
+      viewport={{ once: true, amount: 'some' }}
       transition={{ duration: 0.55, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
       style={{ y: stageY, scale: stageScale }}
       className={className}
@@ -199,17 +199,46 @@ const BackgroundVideoStage: React.FC = () => {
       return;
     }
 
+    // Enforce native muted & inline attributes before autoplay evaluation (critical for iOS/Safari/mobile)
+    video.defaultMuted = true;
+    video.muted = true;
+    video.playsInline = true;
+    video.setAttribute('muted', '');
+    video.setAttribute('playsinline', '');
+    video.setAttribute('webkit-playsinline', '');
+
+    let disposed = false;
+
+    const removeGestureListeners = () => {
+      window.removeEventListener('pointerdown', onFirstGesture);
+      window.removeEventListener('touchstart', onFirstGesture);
+      window.removeEventListener('keydown', onFirstGesture);
+      window.removeEventListener('scroll', onFirstGesture);
+    };
+
     const attemptPlay = () => {
-      if (document.hidden) return;
+      if (disposed || document.hidden) return;
       video.muted = true;
+      if (!video.paused) {
+        removeGestureListeners();
+        return;
+      }
       const p = video.play();
-      if (p && typeof p.catch === 'function') {
-        p.catch(() => {});
+      if (p && typeof p.then === 'function') {
+        p.then(() => {
+          removeGestureListeners();
+        }).catch(() => {
+          // Will retry on loadedmetadata/canplay or first user gesture
+        });
       }
     };
 
-    attemptPlay();
+    function onFirstGesture() {
+      attemptPlay();
+    }
 
+    const onCanPlay = () => attemptPlay();
+    const onPlaying = () => removeGestureListeners();
     const onVisibilityChange = () => {
       if (document.hidden) {
         video.pause();
@@ -218,9 +247,24 @@ const BackgroundVideoStage: React.FC = () => {
       }
     };
 
+    attemptPlay();
+
+    video.addEventListener('loadedmetadata', onCanPlay);
+    video.addEventListener('canplay', onCanPlay);
+    video.addEventListener('playing', onPlaying);
     document.addEventListener('visibilitychange', onVisibilityChange);
+    window.addEventListener('pointerdown', onFirstGesture, { passive: true });
+    window.addEventListener('touchstart', onFirstGesture, { passive: true });
+    window.addEventListener('keydown', onFirstGesture, { passive: true });
+    window.addEventListener('scroll', onFirstGesture, { passive: true });
+
     return () => {
+      disposed = true;
+      video.removeEventListener('loadedmetadata', onCanPlay);
+      video.removeEventListener('canplay', onCanPlay);
+      video.removeEventListener('playing', onPlaying);
       document.removeEventListener('visibilitychange', onVisibilityChange);
+      removeGestureListeners();
       video.pause();
     };
   }, []);
@@ -228,49 +272,49 @@ const BackgroundVideoStage: React.FC = () => {
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[#020513] flex items-center justify-center"
+      className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[#020513]"
     >
-      {/* Ambient deep-sea glow flanking desktop sides so 9:16 video integrates edge-to-edge */}
-      <div
-        className="hidden md:block absolute inset-0 opacity-75"
-        style={{
-          background:
-            'radial-gradient(ellipse 46% 78% at 50% 48%, rgba(37, 99, 235, 0.22) 0%, rgba(109, 40, 217, 0.12) 44%, rgba(2, 5, 19, 0) 76%)',
-        }}
+      {/* Instant first-paint poster underneath while video buffers */}
+      <img
+        src="./assets/aistudio/bg_jellyfish_poster.jpg"
+        alt=""
+        decoding="async"
+        fetchPriority="high"
+        className="absolute inset-0 w-full h-full object-cover object-[50%_40%] select-none opacity-95"
       />
 
-      {videoFailed ? (
-        <img
-          src="./assets/aistudio/bg_jellyfish_poster.jpg"
-          alt=""
-          decoding="async"
-          fetchPriority="high"
-          className="w-full h-full object-cover object-center md:object-contain md:[mask-image:radial-gradient(ellipse_74%_98%_at_50%_50%,black_58%,transparent_100%)] select-none opacity-85"
-        />
-      ) : (
+      {!videoFailed && (
         <video
           ref={videoRef}
-          src="./assets/aistudio/lv_0_20261204034808_5a8fa412.mp4"
-          poster="./assets/aistudio/bg_jellyfish_poster.jpg"
           autoPlay
           muted
           loop
           playsInline
           preload="auto"
+          poster="./assets/aistudio/bg_jellyfish_poster.jpg"
           disablePictureInPicture
           disableRemotePlayback
-          onError={() => setVideoFailed(true)}
+          onError={() => {
+            if (videoRef.current?.error) {
+              setVideoFailed(true);
+            }
+          }}
           style={{ transform: 'translate3d(0, 0, 0)' }}
-          className="w-full h-full object-cover object-center md:object-contain md:[mask-image:radial-gradient(ellipse_74%_98%_at_50%_50%,black_58%,transparent_100%)] select-none opacity-90"
-        />
+          className="absolute inset-0 w-full h-full object-cover object-[50%_40%] select-none opacity-95"
+        >
+          <source
+            src="./assets/aistudio/lv_0_20261204034808_5a8fa412.mp4"
+            type="video/mp4"
+          />
+        </video>
       )}
 
-      {/* Measured contrast scrim so all foreground cards & typography remain crystal clear */}
+      {/* Subtle atmospheric contrast vignette so glowing jellyfish stays vivid and readable */}
       <div
         className="absolute inset-0"
         style={{
           background:
-            'radial-gradient(ellipse 72% 76% at 50% 46%, rgba(2, 5, 19, 0.18) 0%, rgba(2, 5, 19, 0.56) 66%, rgba(2, 5, 19, 0.88) 100%), linear-gradient(180deg, rgba(2, 5, 19, 0.42) 0%, rgba(2, 5, 19, 0.22) 48%, rgba(2, 5, 19, 0.72) 100%)',
+            'radial-gradient(ellipse 80% 80% at 50% 45%, rgba(2, 5, 19, 0.06) 0%, rgba(2, 5, 19, 0.28) 68%, rgba(2, 5, 19, 0.56) 100%), linear-gradient(180deg, rgba(2, 5, 19, 0.26) 0%, rgba(2, 5, 19, 0.08) 46%, rgba(2, 5, 19, 0.42) 100%)',
         }}
       />
     </div>
@@ -325,6 +369,7 @@ function isStaticHostingOrigin(): boolean {
     hostname.endsWith('.github.io') ||
     hostname.endsWith('.pages.dev') ||
     hostname.endsWith('.netlify.app') ||
+    hostname.endsWith('.vercel.app') ||
     hostname.endsWith('.gitlab.io') ||
     hostname.endsWith('.bitbucket.io')
   );
@@ -693,7 +738,7 @@ export default function App() {
   const persistConfigToServer = async (nextConfig: SiteConfig) => {
     if (isStaticHostingOrigin()) return;
     try {
-      await fetch('/api/site-config', {
+      await fetch('./api/site-config', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ config: nextConfig }),
@@ -715,7 +760,7 @@ export default function App() {
           try {
             const controller = new AbortController();
             const timer = window.setTimeout(() => controller.abort(), 3500);
-            const res = await fetch('/api/site-config', {
+            const res = await fetch('./api/site-config', {
               signal: controller.signal,
             });
             window.clearTimeout(timer);
