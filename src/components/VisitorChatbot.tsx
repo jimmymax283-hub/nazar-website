@@ -146,20 +146,20 @@ function buildStaticKnowledgeReply(query: string, config: SiteConfig): string {
     return `### How Facebook & Instagram Ads Work\nGood ads take people through 3 simple steps:\n- **Step 1 (Get Attention):** Use a clear photo or 3-second video hook so people stop scrolling.\n- **Step 2 (Build Trust):** Show reviews and product demos to people who watched your video.\n- **Step 3 (Get Orders):** Show your main offer with a clear **Shop Now** or **Send Message** button.\n- **ROAS (Ad Return):** Money earned divided by money spent on ads (for example, $4,200 in sales from $1,000 in ads = **4.2x return**).\n\nWant ${config.brand.name} to run your ads? Call/WhatsApp **${config.contact.phone}** or email **${config.contact.email}**.`;
   }
 
-  if (q.includes('shopify') || q.includes('store') || q.includes('ecommerce') || q.includes('e-commerce') || q.includes('sales')) {
-    return `### How to Get More Shopify Store Sales\n- **Clear Product Pages:** Use bright photos, simple bullet points, customer reviews, and a clear **Add to Cart** button.\n- **Bigger Orders:** Offer bundle deals or free shipping above a set order amount.\n- **Easy Checkout:** Keep phone checkout fast and send friendly WhatsApp or email reminders to people who leave items in their cart.\n\nWe build clean Shopify stores—message **${config.contact.phone}** or click **Book a Call** below.`;
+  if (q.includes('seo') || q.includes('google') || q.includes('traffic') || q.includes('ranking')) {
+    return `### How SEO Optimization Grows Your Organic Traffic\n- **On-Page SEO:** Clean page titles, clear headings, and helpful content aligned with what buyers search.\n- **Technical SEO:** Fast page speed, clean indexing, and mobile performance.\n- **Off-Page & Keywords:** Target high-intent search keywords and build trusted brand authority.\n\nWant higher Google rankings? Message **${config.contact.phone}** or click **Book a Call** below.`;
   }
 
   if (q.includes('video') || q.includes('edit') || q.includes('reel') || q.includes('tiktok') || q.includes('short')) {
     return `### Simple Tips for Better Reels & Videos\n- **First 3 Seconds:** Start with movement and a big, easy-to-read title on screen.\n- **Keep It Moving:** Cut out slow pauses every 1.5 to 3 seconds so viewers keep watching.\n- **Clear Captions & Sound:** Add bold captions (many people watch without sound) and clean background music.\n- **Test Openings:** Keep one main video and try **3 to 5 different openings** to see what works best.\n\nWant us to edit your videos? Message **${config.contact.phone}** anytime.`;
   }
 
-  if (q.includes('funnel') || q.includes('digital marketing') || q.includes('social media') || q.includes('seo') || q.includes('online marketing')) {
-    return `### How Online Marketing Grows Your Business\n- **Reach New People:** Short Reels, TikToks, and Meta Ads introduce your brand to new buyers.\n- **Build Trust:** Helpful posts and honest client reviews make people feel safe buying from you.\n- **Make Buying Easy:** A clean website or Shopify store with quick WhatsApp support turns visitors into paying customers.\n\nWant a simple plan for your business? Contact **${config.brand.name}** at **${config.contact.phone}** or **${config.contact.email}**.`;
+  if (q.includes('funnel') || q.includes('digital marketing') || q.includes('social media') || q.includes('online marketing')) {
+    return `### How Online Marketing Grows Your Business\n- **Reach New People:** Short Reels, TikToks, and Meta Ads introduce your brand to new buyers.\n- **Rank on Google:** Clean SEO Optimization brings steady organic traffic.\n- **Build Trust:** Helpful posts and honest client reviews make people feel confident buying from you.\n\nWant a simple plan for your business? Contact **${config.brand.name}** at **${config.contact.phone}** or **${config.contact.email}**.`;
   }
 
   if (q.includes('portfolio') || q.includes('result') || q.includes('work') || q.includes('case')) {
-    return `### How We Help Clients Grow\nWe work with brands on **Meta Ads**, **Social Media Marketing**, **Shopify Stores**, **Video Editing**, and **AI Creative Content**.\n\nMessage **${config.contact.phone}** or click **Book a Call** below to see relevant examples for your business.`;
+    return `### ${config.brand.name} Portfolio (Images & Videos)\nCheck out the **Portfolio** section right below Services to see real **campaign graphics, design work, and video reels** across Meta Ads, Social Media, SEO, and AI Content.\n\nMessage **${config.contact.phone}** or click **Book a Call** below to see relevant examples for your business.`;
   }
 
   if (q.includes('contact') || q.includes('phone') || q.includes('number') || q.includes('whatsapp') || q.includes('email') || q.includes('gmail') || q.includes('quote') || q.includes('price') || q.includes('book') || q.includes('call')) {
@@ -170,7 +170,7 @@ function buildStaticKnowledgeReply(query: string, config: SiteConfig): string {
     .map((s) => `- **${s.title}** (${s.tagline}): ${s.description}`)
     .join('\n');
 
-  return `### Services Offered by ${config.brand.name}\n${servicesList}\n\nAsk me anything about **Meta Ads**, **Shopify stores**, **Video Editing**, **Social Media**, or reach us at **${config.contact.phone}** / **${config.contact.email}**.`;
+  return `### Services Offered by ${config.brand.name}\n${servicesList}\n\nAsk me anything about **Meta Ads**, **SEO Optimization**, **Video Editing**, **Social Media**, or reach us at **${config.contact.phone}** / **${config.contact.email}**.`;
 }
 
 export const VisitorChatbot: React.FC<VisitorChatbotProps> = ({
@@ -182,7 +182,7 @@ export const VisitorChatbot: React.FC<VisitorChatbotProps> = ({
   const [input, setInput] = useState('');
   const [isStreaming, setIsStreaming] = useState(false);
 
-  const welcomeText = `Hi! Welcome to **${config.brand.name}**. Ask me anything in simple words about our **services**, **Facebook/Instagram ads**, **Shopify stores**, **video editing**, or contact us at **${config.contact.phone}**.`;
+  const welcomeText = `Hi! Welcome to **${config.brand.name}**. Ask me anything in simple words about our **services**, **Meta Ads**, **SEO Optimization**, **video editing**, or contact us at **${config.contact.phone}**.`;
 
   const [messages, setMessages] = useState<ChatMessage[]>([
     {

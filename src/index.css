@@ -73,77 +73,79 @@
 /* Distinct Per-Section Color Atmospheres (Reference Palette: Royal, Neon Violet, Purple Blue, Galaxy, Indigo Glow, Electric Purple) */
 .section-theme-royal {
   background:
-    radial-gradient(ellipse 65% 60% at 18% 28%, rgba(79, 28, 230, 0.24), transparent 70%),
-    radial-gradient(ellipse 55% 55% at 85% 70%, rgba(37, 99, 235, 0.2), transparent 68%),
-    linear-gradient(180deg, rgba(16, 7, 48, 0.56) 0%, rgba(12, 8, 38, 0.36) 55%, rgba(14, 6, 40, 0.54) 100%);
-  border-bottom: 1px solid rgba(99, 102, 241, 0.2);
+    radial-gradient(ellipse 65% 60% at 18% 28%, rgba(79, 28, 230, 0.2), transparent 70%),
+    radial-gradient(ellipse 55% 55% at 85% 70%, rgba(37, 99, 235, 0.16), transparent 68%),
+    linear-gradient(180deg, rgba(12, 6, 38, 0.46) 0%, rgba(8, 6, 28, 0.28) 55%, rgba(10, 5, 32, 0.44) 100%);
+  border-bottom: 1px solid rgba(99, 102, 241, 0.18);
 }
 
 .section-theme-neon-violet {
   background:
-    radial-gradient(ellipse 60% 60% at 22% 45%, rgba(124, 58, 237, 0.28), transparent 68%),
-    radial-gradient(ellipse 50% 55% at 82% 32%, rgba(192, 132, 252, 0.2), transparent 66%),
-    linear-gradient(180deg, rgba(22, 6, 52, 0.54) 0%, rgba(17, 5, 42, 0.38) 50%, rgba(10, 6, 36, 0.56) 100%);
-  border-bottom: 1px solid rgba(168, 85, 247, 0.24);
+    radial-gradient(ellipse 60% 60% at 22% 45%, rgba(124, 58, 237, 0.22), transparent 68%),
+    radial-gradient(ellipse 50% 55% at 82% 32%, rgba(192, 132, 252, 0.16), transparent 66%),
+    linear-gradient(180deg, rgba(16, 5, 42, 0.44) 0%, rgba(12, 4, 34, 0.3) 50%, rgba(8, 5, 30, 0.46) 100%);
+  border-bottom: 1px solid rgba(168, 85, 247, 0.2);
 }
 
 .section-theme-purple-blue {
   background:
-    radial-gradient(ellipse 62% 58% at 50% 15%, rgba(37, 99, 235, 0.24), transparent 68%),
-    radial-gradient(ellipse 52% 52% at 84% 82%, rgba(67, 56, 202, 0.24), transparent 68%),
-    linear-gradient(180deg, rgba(8, 16, 56, 0.62) 0%, rgba(13, 18, 62, 0.52) 52%, rgba(14, 10, 48, 0.6) 100%);
-  border-bottom: 1px solid rgba(59, 130, 246, 0.24);
+    radial-gradient(ellipse 62% 58% at 50% 15%, rgba(37, 99, 235, 0.2), transparent 68%),
+    radial-gradient(ellipse 52% 52% at 84% 82%, rgba(67, 56, 202, 0.2), transparent 68%),
+    linear-gradient(180deg, rgba(6, 12, 44, 0.5) 0%, rgba(10, 14, 50, 0.42) 52%, rgba(12, 8, 40, 0.48) 100%);
+  border-bottom: 1px solid rgba(59, 130, 246, 0.2);
 }
 
 .section-theme-galaxy {
   background:
-    radial-gradient(ellipse 60% 60% at 75% 24%, rgba(168, 85, 247, 0.24), transparent 68%),
-    radial-gradient(ellipse 55% 50% at 18% 76%, rgba(46, 16, 101, 0.42), transparent 70%),
-    linear-gradient(180deg, rgba(28, 10, 64, 0.6) 0%, rgba(38, 12, 82, 0.5) 50%, rgba(18, 8, 48, 0.6) 100%);
-  border-bottom: 1px solid rgba(168, 85, 247, 0.22);
+    radial-gradient(ellipse 60% 60% at 75% 24%, rgba(168, 85, 247, 0.2), transparent 68%),
+    radial-gradient(ellipse 55% 50% at 18% 76%, rgba(46, 16, 101, 0.34), transparent 70%),
+    linear-gradient(180deg, rgba(20, 8, 50, 0.48) 0%, rgba(28, 10, 64, 0.4) 50%, rgba(14, 6, 40, 0.5) 100%);
+  border-bottom: 1px solid rgba(168, 85, 247, 0.2);
 }
 
 .section-theme-indigo {
   background:
-    radial-gradient(ellipse 60% 55% at 24% 48%, rgba(49, 46, 129, 0.36), transparent 68%),
-    radial-gradient(ellipse 52% 50% at 82% 50%, rgba(124, 58, 237, 0.2), transparent 68%),
-    linear-gradient(180deg, rgba(14, 14, 54, 0.62) 0%, rgba(24, 20, 72, 0.54) 50%, rgba(18, 9, 46, 0.6) 100%);
-  border-bottom: 1px solid rgba(99, 102, 241, 0.24);
+    radial-gradient(ellipse 60% 55% at 24% 48%, rgba(49, 46, 129, 0.28), transparent 68%),
+    radial-gradient(ellipse 52% 50% at 82% 50%, rgba(124, 58, 237, 0.16), transparent 68%),
+    linear-gradient(180deg, rgba(10, 10, 42, 0.5) 0%, rgba(18, 14, 58, 0.42) 50%, rgba(14, 7, 38, 0.5) 100%);
+  border-bottom: 1px solid rgba(99, 102, 241, 0.2);
 }
 
 .section-theme-electric {
   background:
-    radial-gradient(ellipse 58% 55% at 78% 35%, rgba(168, 85, 247, 0.26), transparent 68%),
-    radial-gradient(ellipse 55% 55% at 20% 70%, rgba(79, 28, 230, 0.24), transparent 68%),
-    linear-gradient(180deg, rgba(26, 9, 58, 0.6) 0%, rgba(34, 11, 68, 0.52) 55%, rgba(10, 5, 26, 0.72) 100%);
+    radial-gradient(ellipse 58% 55% at 78% 35%, rgba(168, 85, 247, 0.22), transparent 68%),
+    radial-gradient(ellipse 55% 55% at 20% 70%, rgba(79, 28, 230, 0.2), transparent 68%),
+    linear-gradient(180deg, rgba(20, 8, 48, 0.48) 0%, rgba(26, 9, 54, 0.42) 55%, rgba(8, 4, 22, 0.62) 100%);
 }
 
 /* Custom utility classes for neon glassmorphism & energy waves */
 .glass-service-card {
-  background: linear-gradient(180deg, rgba(17, 22, 64, 0.8) 0%, rgba(10, 11, 38, 0.92) 100%);
+  background: linear-gradient(180deg, rgba(15, 20, 58, 0.84) 0%, rgba(9, 10, 34, 0.94) 100%);
   border: 1px solid rgba(59, 130, 246, 0.36);
   box-shadow:
-    inset 0 1px 0 0 rgba(147, 197, 253, 0.24),
-    0 12px 32px -12px rgba(0, 0, 0, 0.75),
-    0 0 24px -8px rgba(37, 99, 235, 0.26);
+    inset 0 1px 0 0 rgba(147, 197, 253, 0.22),
+    0 10px 26px -12px rgba(0, 0, 0, 0.72),
+    0 0 20px -8px rgba(37, 99, 235, 0.24);
   transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1), border-color 200ms ease, box-shadow 200ms ease;
 }
 
-.glass-service-card:hover {
-  transform: translateY(-4px);
-  border-color: rgba(129, 140, 248, 0.72);
-  box-shadow:
-    inset 0 1px 0 0 rgba(196, 181, 253, 0.45),
-    0 18px 40px -12px rgba(0, 0, 0, 0.85),
-    0 0 36px -6px rgba(99, 102, 241, 0.48);
+@media (hover: hover) and (pointer: fine) {
+  .glass-service-card:hover {
+    transform: translateY(-4px);
+    border-color: rgba(129, 140, 248, 0.72);
+    box-shadow:
+      inset 0 1px 0 0 rgba(196, 181, 253, 0.42),
+      0 16px 36px -12px rgba(0, 0, 0, 0.82),
+      0 0 32px -6px rgba(99, 102, 241, 0.44);
+  }
 }
 
 .glass-panel {
-  background: linear-gradient(160deg, rgba(24, 15, 58, 0.82) 0%, rgba(10, 7, 28, 0.94) 100%);
+  background: linear-gradient(160deg, rgba(20, 14, 52, 0.86) 0%, rgba(9, 6, 26, 0.95) 100%);
   border: 1px solid rgba(139, 92, 246, 0.34);
   box-shadow:
     inset 0 1px 0 0 rgba(196, 181, 253, 0.2),
-    0 16px 40px -16px rgba(0, 0, 0, 0.75);
+    0 14px 36px -16px rgba(0, 0, 0, 0.75);
 }
 
 .neon-gradient-text {
@@ -156,17 +158,19 @@
 .neon-cta-btn {
   background: linear-gradient(90deg, #4f1ce6 0%, #7c3aed 52%, #a855f7 100%);
   box-shadow:
-    0 8px 26px -4px rgba(124, 58, 237, 0.62),
+    0 8px 24px -4px rgba(124, 58, 237, 0.58),
     inset 0 1px 0 0 rgba(255, 255, 255, 0.28);
   transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 180ms ease, filter 180ms ease;
 }
 
-.neon-cta-btn:hover {
-  transform: translateY(-1px);
-  filter: brightness(1.08);
-  box-shadow:
-    0 12px 32px -4px rgba(168, 85, 247, 0.78),
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.38);
+@media (hover: hover) and (pointer: fine) {
+  .neon-cta-btn:hover {
+    transform: translateY(-1px);
+    filter: brightness(1.08);
+    box-shadow:
+      0 12px 30px -4px rgba(168, 85, 247, 0.74),
+      inset 0 1px 0 0 rgba(255, 255, 255, 0.38);
+  }
 }
 
 .neon-cta-btn:active {

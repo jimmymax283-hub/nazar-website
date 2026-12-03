@@ -4,6 +4,7 @@ import {
   Check,
   CheckCircle2,
   Copy,
+  Film,
   Loader2,
   Mail,
   MapPin,
@@ -25,10 +26,20 @@ import { NJEmblem } from './NJEmblem';
 import skincarePoster from '../assets/images/ugc_skincare_reel_1795904466076.jpg';
 import techPoster from '../assets/images/ugc_tech_unboxing_1795904466502.jpg';
 
-const MODAL_POSTER_MAP: Record<RecentWorkVideo['posterKey'], string> = {
+const MODAL_POSTER_MAP: Record<'skincare' | 'tech', string> = {
   skincare: skincarePoster,
   tech: techPoster,
 };
+
+function resolveModalPoster(video: RecentWorkVideo): string | undefined {
+  if (video.posterUrl && video.posterUrl.trim()) {
+    return video.posterUrl.trim();
+  }
+  if (video.posterKey && MODAL_POSTER_MAP[video.posterKey]) {
+    return MODAL_POSTER_MAP[video.posterKey];
+  }
+  return undefined;
+}
 
 function getModalEmbedUrl(url: string): string | null {
   const trimmed = url.trim();
@@ -314,7 +325,7 @@ const ModalVideoPlayer: React.FC<{ video: RecentWorkVideo }> = ({ video }) => {
   const rawUrl = video.videoUrl.trim();
   const embedUrl = rawUrl ? getModalEmbedUrl(rawUrl) : null;
   const resolvedSrc = useModalResolvedVideoSrc(embedUrl ? '' : rawUrl);
-  const posterSrc = MODAL_POSTER_MAP[video.posterKey] || skincarePoster;
+  const posterSrc = resolveModalPoster(video);
   const [isBuffering, setIsBuffering] = useState(false);
 
   return (
@@ -348,13 +359,18 @@ const ModalVideoPlayer: React.FC<{ video: RecentWorkVideo }> = ({ video }) => {
           onError={() => setIsBuffering(false)}
           className="w-full h-full object-contain bg-black"
         />
-      ) : (
+      ) : posterSrc ? (
         <img
           src={posterSrc}
           alt={video.title}
           referrerPolicy="no-referrer"
           className="w-full h-full object-cover"
         />
+      ) : (
+        <div className="w-full h-full flex flex-col items-center justify-center gap-2 bg-gradient-to-br from-[#190c42] via-[#0b0722] to-[#060312] text-slate-300">
+          <Film className="w-10 h-10 text-violet-400" />
+          <span className="text-xs">No video source attached</span>
+        </div>
       )}
     </div>
   );
@@ -364,7 +380,7 @@ const ModalVideoCardThumb: React.FC<{ video: RecentWorkVideo }> = ({ video }) =>
   const rawUrl = video.videoUrl.trim();
   const embedUrl = rawUrl ? getModalEmbedUrl(rawUrl) : null;
   const resolvedSrc = useModalResolvedVideoSrc(embedUrl ? '' : rawUrl);
-  const posterSrc = MODAL_POSTER_MAP[video.posterKey] || skincarePoster;
+  const posterSrc = resolveModalPoster(video);
 
   return (
     <div className="relative w-full h-44 bg-[#070416]">
@@ -377,13 +393,17 @@ const ModalVideoCardThumb: React.FC<{ video: RecentWorkVideo }> = ({ video }) =>
           preload="metadata"
           className="w-full h-44 object-cover bg-[#070416]"
         />
-      ) : (
+      ) : posterSrc ? (
         <img
           src={posterSrc}
           alt={video.title}
           referrerPolicy="no-referrer"
           className="w-full h-44 object-cover"
         />
+      ) : (
+        <div className="w-full h-44 flex items-center justify-center bg-gradient-to-br from-[#190c42] via-[#0c0724] to-[#060312]">
+          <Film className="w-9 h-9 text-violet-400" />
+        </div>
       )}
     </div>
   );
@@ -520,8 +540,10 @@ export const PortfolioModal: React.FC<{
           </div>
 
           <div className="p-4 rounded-xl bg-white/[0.03] border border-white/10 space-y-1.5">
-            <div className="text-xs text-violet-300 font-medium">
-              AI UGC Video · {selectedVideo.duration}
+            <div className="text-xs text-violet-300 font-medium tabular-nums">
+              {[selectedVideo.format || 'Video Showcase', selectedVideo.client, selectedVideo.duration]
+                .filter(Boolean)
+                .join(' · ')}
             </div>
             <p className="text-sm text-slate-200 leading-relaxed">
               {selectedVideo.caption}
@@ -573,7 +595,7 @@ export const PortfolioModal: React.FC<{
                     : 'text-slate-300 hover:text-white'
                 }`}
               >
-                Designs &amp; Projects ({projects.length})
+                Images &amp; Projects ({projects.length})
               </button>
               <button
                 type="button"
@@ -584,7 +606,7 @@ export const PortfolioModal: React.FC<{
                     : 'text-slate-300 hover:text-white'
                 }`}
               >
-                AI UGC Videos ({ugcVideos.length})
+                Videos ({ugcVideos.length})
               </button>
             </div>
           )}
@@ -607,8 +629,8 @@ export const PortfolioModal: React.FC<{
                     </div>
                   </div>
                   <div className="p-4">
-                    <div className="text-xs text-violet-300 mb-1">
-                      AI UGC Video · {vid.duration}
+                    <div className="text-xs text-violet-300 mb-1 tabular-nums">
+                      {[vid.format || 'Video', vid.duration].filter(Boolean).join(' · ')}
                     </div>
                     <div className="flex items-center justify-between gap-2">
                       <h4 className="font-display text-base font-semibold text-white group-hover:text-violet-300 transition-colors">

@@ -1,7 +1,7 @@
 import { SiteConfig } from '../types/siteConfig';
 
 export const DEFAULT_SITE_CONFIG: SiteConfig = {
-  schemaVersion: 2,
+  schemaVersion: 4,
   brand: {
     monogram: 'NJ',
     name: 'Nazar Jalalzai',
@@ -24,6 +24,11 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
       { id: 'front-portrait', label: 'Front Full Image', visible: true },
       { id: 'hero', label: 'Hero & 3D NJ Logo', visible: true },
       { id: 'services', label: 'Our Services', visible: true },
+      {
+        id: 'portfolio',
+        label: 'Portfolio (Images & Videos)',
+        visible: true,
+      },
       { id: 'about', label: 'About & 3D Laptop', visible: true },
       {
         id: 'testimonials-contact',
@@ -38,11 +43,11 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
     headlineLine2: 'We Create Growth.',
     subheadline: 'Simple Plans. Real Results.',
     description:
-      'From Facebook and Instagram ads to online stores and videos, we help your business get more customers online.',
+      'From Facebook and Instagram ads to SEO optimization, video editing, and AI content, we help your business get more customers online.',
     primaryCtaText: "Let's Grow Together",
     secondaryCtaText: 'Watch Intro',
     introSummary:
-      'We help businesses grow online with Facebook and Instagram ads, daily social media posts, clean Shopify stores, and eye-catching videos.',
+      'We help businesses grow online with Meta Ads & Paid Advertising, Social Media Marketing, SEO Optimization, Video Editing, and AI Creative Content.',
   },
   portrait: {
     imageDataUrl: '',
@@ -50,7 +55,7 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
     badgeText: 'Founder & Digital Marketer',
     headline: 'Helping Your Business Grow Online',
     subtext:
-      'I help business owners get more sales and customers using clear ads, clean online stores, and engaging videos.',
+      'I help business owners get more sales and customers using clear ads, smart SEO, and engaging videos.',
     ctaText: 'Work With Me',
     imageFit: 'cover',
     imagePosition: 'top',
@@ -64,71 +69,59 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
     items: [
       {
         id: 'srv-meta-ads',
-        title: 'Meta Ads',
-        tagline: 'Reach People. Get Sales.',
+        title: 'Meta Ads & Paid Advertising',
+        tagline:
+          'Grow your brand with creative content and smart social media strategies.',
         description:
-          'We run clear Facebook and Instagram ads that reach the right buyers and bring real messages, leads, and sales.',
+          'Complete online growth covering Paid Ads Management, Social Media Marketing, Content Creation, Branding & Identity, and Strategy & Consulting.',
         deliverables: [
-          'Complete Facebook & Instagram ad setup',
-          'Eye-catching ad photos and short videos',
-          'Website tracking so every sale is counted',
-          'Weekly checks to lower your ad cost',
+          'Paid Ads Management for Facebook & Instagram',
+          'Content Creation & Branding & Identity design',
+          'Social Media Marketing for steady audience growth',
+          '1-on-1 Growth Strategy & Marketing Consulting',
         ],
         iconKey: 'meta-ads',
       },
       {
-        id: 'srv-digital-marketing',
-        title: 'Digital Marketing',
-        tagline: 'Grow Your Brand.',
-        description:
-          'A clear step-by-step online marketing plan to bring more visitors, turn them into buyers, and keep them coming back.',
-        deliverables: [
-          'Simple monthly growth plan for your business',
-          'Checking your website so more visitors buy',
-          'Follow-up messages by email and WhatsApp',
-          'Easy-to-read monthly results report',
-        ],
-        iconKey: 'digital-marketing',
-      },
-      {
         id: 'srv-social-media',
         title: 'Social Media Marketing',
-        tagline: 'Post. Engage. Grow.',
+        tagline: 'Turn Followers into Loyal Customers.',
         description:
-          'Daily and weekly posts, Reels, and videos on Instagram, TikTok, Facebook, and YouTube to grow your followers and trust.',
+          'Engaging posts, short Reels, and content across Facebook, Instagram, TikTok, and YouTube designed to reach your target audience and boost engagement.',
         deliverables: [
-          'Monthly posting plan and easy video ideas',
-          'Short Reels and TikTok videos that get views',
-          'Replying and growing a loyal audience',
-          'Monthly report on views, likes, and followers',
+          'Targeted audience planning across top social channels',
+          'Higher engagement with Reels, TikToks & YouTube Shorts',
+          'Clean brand visuals and content direction',
+          'Monthly growth tracking for followers, clicks, and sales',
         ],
         iconKey: 'social-media',
       },
       {
         id: 'srv-shopify',
-        title: 'Shopify',
-        tagline: 'Sell More Online.',
+        title: 'SEO Optimization',
+        tagline:
+          'Improve your website ranking and attract organic traffic from Google.',
         description:
-          'Clean, fast Shopify online stores that look great on mobile phones and make it easy for customers to order.',
+          'Boost your Google search rankings and bring steady organic traffic with complete On-Page SEO, Technical SEO, Off-Page SEO, and Keyword Strategy.',
         deliverables: [
-          'Full Shopify store setup that looks great on mobile',
-          'Clear product pages with photos and simple details',
-          'Easy payment and shipping setup',
-          'Fast checkout so fewer people leave their cart',
+          'On-Page SEO — Clean titles, headings, and page optimization',
+          'Technical SEO — Fast speed, indexing, and site health',
+          'Off-Page SEO — Quality backlinks and brand authority',
+          'Keyword Strategy — Target searches that bring real buyers',
         ],
-        iconKey: 'shopify',
+        iconKey: 'analytics',
       },
       {
         id: 'srv-video-editing',
-        title: 'Video Editing',
-        tagline: 'Clean Edits. More Views.',
+        title: 'Video Editing & Ad Creatives',
+        tagline: 'Think Smart. Market Better.',
         description:
-          'Smooth, fast-paced Reels, TikToks, YouTube videos, and video ads made to grab attention in the first 3 seconds.',
+          'Scroll-stopping Reels, product showcase videos, and conversion-focused video ads edited to lift Meta Ads ROAS and drive online sales.',
         deliverables: [
-          'Short Reels, Shorts & TikTok edits with clear captions',
-          'Video ads made for Facebook, Instagram & YouTube',
-          'Clean colors, smooth cuts, and clear sound',
-          'Different opening clips to see what gets more clicks',
+          'Short Reels, TikToks & Shorts with clear captions',
+          'High-ROAS Meta Ads video creatives & opening hooks',
+          'E-commerce product showcase & unboxing video edits',
+          'Smooth cuts, clean color grading, and crisp audio',
         ],
         iconKey: 'video-editing',
       },
@@ -168,32 +161,34 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
     kicker: 'About Me',
     headingPrefix: "Hi, I'm",
     headingHighlight: 'Nazar Jalalzai',
-    bio: 'I am a Digital Marketer who loves helping businesses grow online with simple plans, honest work, and modern tools.',
+    bio: 'I am a Digital Marketer helping businesses grow online with Meta Ads & Paid Advertising, Social Media Marketing, SEO Optimization, Video Editing & Ad Creatives, and AI Image & Video Generation.',
     expandedBio:
-      'I work closely with business owners, online shops, and small brands to turn their ad budget into real customers. Whether you need better Facebook ads, a clean Shopify store, or engaging videos, I explain everything in plain words and focus on real results.',
+      'I work closely with business owners, online brands, and creators to turn marketing budgets into real growth. From Meta Lead Gen campaigns and Google SEO Optimization to scroll-stopping video editing and AI creative visuals, every service is handled clearly with honest results.',
     specialties: [
-      'Meta Ads Expert',
-      'Social Media Manager',
-      'Shopify Store Builder',
-      'Video Editor',
+      'Meta Ads & Paid Advertising',
+      'Social Media Marketing',
+      'SEO Optimization',
+      'Video Editing & Ad Creatives',
+      'AI Image Generation',
+      'AI Video Generation',
     ],
     ctaText: 'Know More About Me',
     stats: [
       {
         id: 'stat-clients',
-        value: '8',
+        value: '5',
         label: 'Happy Clients',
         iconKey: 'clients',
       },
       {
         id: 'stat-rating',
-        value: '4.0/5',
+        value: '4.7/5',
         label: 'Client Rating',
         iconKey: 'rating',
       },
       {
         id: 'stat-reach',
-        value: '5',
+        value: '3',
         label: 'Projects Done',
         iconKey: 'reach',
       },
@@ -204,23 +199,23 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
     kicker: 'My Work',
     headingPrefix: 'Our',
     headingHighlight: 'Latest Work',
-    subtitle: 'Real projects. Simple results.',
+    subtitle: 'Real projects, ad campaigns, store results, and product videos.',
     ctaText: 'View All Projects',
     projects: [
       {
         id: 'proj-social-campaign',
-        title: 'Social Media Campaign',
-        category: 'Social Media Marketing',
+        title: 'Meta Lead Gen Campaign',
+        category: 'Meta Ads & Lead Generation',
         visualType: 'social-phone',
-        metric: '+240% More Reach in 90 Days',
-        client: 'Veloce Apparel',
+        metric: '8,475 Leads at $1.74 CPL · 27.86x ROAS',
+        client: 'Lead Gen Master Account',
         summary:
-          'Made short Reels and TikTok videos with simple, catchy openings so more people noticed the brand.',
+          'Managed high-intent Facebook & Instagram Lead Gen campaigns generating 8,475 qualified leads at $1.74 cost per lead.',
         strategy:
-          'Created 24 short vertical videos every month and boosted the best ones to reach new buyers.',
+          'Combined Advantage+ Audience, Lookalike, and Retargeting campaigns with clear offer creatives and optimized lead forms.',
         outcome:
-          'Got over 1.4M views, 3x more link clicks, and a lower cost per customer.',
-        tags: ['Instagram Reels', 'TikTok Videos', 'Content Plan'],
+          'Achieved 26.24% conversion rate, 4.26% CTR, and $421,100+ estimated leads value across active campaigns.',
+        tags: ['Meta Ads', 'Lead Generation', '27.86x ROAS'],
       },
       {
         id: 'proj-brand-growth',
@@ -234,38 +229,38 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
         strategy:
           'Tested different ad messages for different buyers and sent them to fast, simple signup pages.',
         outcome:
-          'Brought in 310+ quality customer leads in 3 months at a 41% lower cost per call.',
+          'Brought in quality customer leads in 3 months at a 41% lower cost per call.',
         tags: ['Meta Ads', 'More Leads', 'Better Pages'],
       },
       {
         id: 'proj-ecommerce-store',
-        title: 'E-commerce Store',
-        category: 'Shopify & Online Ads',
+        title: 'E-commerce Store Growth',
+        category: 'Conversion & Traffic Scaling',
         visualType: 'ecommerce-cart',
-        metric: '$185K+ Monthly Store Sales',
+        metric: '$11,527.88 Sales · 274 Orders · 3.39% CVR',
         client: 'Aura Botanics',
         summary:
-          'Rebuilt their Shopify store to make shopping easy on phones and added simple product bundle deals.',
+          'Optimized their online store for mobile buyers, lifting conversion rate by 389% and driving 274 orders.',
         strategy:
-          'Cleaned up product pages, added real customer reviews, and made checkout quick and simple.',
+          'Cleaned up product pages, streamlined mobile checkout, and paired the store with targeted social traffic.',
         outcome:
-          'Doubled the share of visitors who bought (from 1.7% to 3.4%) and raised average orders by 28%.',
-        tags: ['Shopify', 'Clean Design', 'Product Ads'],
+          'Reached 3.39% conversion rate (+389%) and $11,527.88 in total tracked store sales.',
+        tags: ['E-commerce', 'Store Growth', '274 Orders'],
       },
       {
         id: 'proj-creative-branding',
-        title: 'Creative Branding',
-        category: 'Brand Look & Ads',
+        title: 'Boost Sales Ad Creative',
+        category: 'Social & Ad Poster Design',
         visualType: 'brand-cube',
-        metric: '2.6x More Ad Clicks',
-        client: 'NJ Studio & Partners',
+        metric: 'Scroll-Stopping Conversion Ad Design',
+        client: 'Campaign Creative Series',
         summary:
-          'Designed a fresh 3D dark-neon brand look and ready-to-use social media ad styles.',
+          'Designed bold, high-contrast social ad creatives ("Let Us Boost Your Sales") made to stop scrolling instantly.',
         strategy:
-          'Used matching colors, clean fonts, and bold 3D visuals across every post and ad.',
+          'Paired punchy headline typography with memorable visual storytelling and bold blue contrast for feeds.',
         outcome:
-          'Made 44% of viewers stop scrolling on ads and made the brand easy to recognize.',
-        tags: ['3D Look', 'Ad Designs', 'Brand Style'],
+          'Improved ad click-through engagement and helped campaigns stand out cleanly on social feeds.',
+        tags: ['Ad Poster', 'Graphic Design', 'High CTR'],
       },
       {
         id: 'proj-social-ad-designs',
@@ -333,47 +328,37 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
   testimonials: {
     kicker: 'Client Reviews',
     heading: 'What Clients Say',
-    subtitle: "Honest words from businesses and creators I've worked with.",
+    subtitle: "Honest feedback from clients featured in our portfolio work.",
     items: [
       {
         id: 'test-bilal',
         quote:
-          'Nazar ran Meta ads for our online clothing page for the first time and helped us get steady daily WhatsApp messages. He replies on time and explains everything clearly.',
+          'Nazar managed our Meta Lead Gen campaigns with sharp targeting and clear tracking. We got steady daily leads at a low cost per lead and strong return on ad spend.',
         author: 'Bilal Raza',
-        role: 'Owner',
-        company: 'Raza Menswear, Lahore',
+        role: 'Founder',
+        company: 'Lead Gen Campaign Client',
         rating: 5,
         initials: 'BR',
       },
       {
         id: 'test-ayesha',
         quote:
-          'I needed help setting up my Instagram page and Reels. Nazar edited clean short videos for my kitchen brand and guided me on what to post each week. Very good experience.',
+          'He improved our online store for mobile shoppers and created scroll-stopping ad posters for our campaign. Orders grew steadily and our conversion rate jumped right away.',
         author: 'Ayesha Siddiqui',
-        role: 'Founder',
-        company: 'Zayka Homemade, Karachi',
-        rating: 4,
+        role: 'Owner',
+        company: 'E-commerce & Ad Design Client',
+        rating: 5,
         initials: 'AS',
       },
       {
         id: 'test-usman',
         quote:
-          'We asked Nazar to organize our Shopify store products and improve the mobile look. The store looks much cleaner now and customers find items easily. Honest and hardworking.',
+          'We worked with Nazar on our product showcase and unboxing video reels. The pacing, clean cuts, and captions grabbed attention in the first three seconds and boosted clicks.',
         author: 'Usman Tariq',
         role: 'Co-Founder',
-        company: 'PakCraft Leather, Sialkot',
+        company: 'Product Video Reel Client',
         rating: 4,
         initials: 'UT',
-      },
-      {
-        id: 'test-hamza',
-        quote:
-          'Very cooperative guy. He started our Facebook ad campaign on a small budget, checked the results with us every few days, and helped bring real local buyers to our page.',
-        author: 'Hamza Qureshi',
-        role: 'Manager',
-        company: 'Qureshi Electronics, Islamabad',
-        rating: 5,
-        initials: 'HQ',
       },
     ],
   },

@@ -7,6 +7,7 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
+  Lock,
   Mail,
   Menu,
   Pencil,
@@ -33,6 +34,7 @@ import {
 } from './types/siteConfig';
 import { NJEmblem } from './components/NJEmblem';
 import { FrontPortraitSection } from './components/FrontPortraitSection';
+import { PortfolioShowcaseSection } from './components/PortfolioShowcaseSection';
 import { InteractiveParticleField } from './components/InteractiveParticleField';
 import { NeonCursorEffect } from './components/NeonCursorEffect';
 import { WhatsAppButton } from './components/WhatsAppButton';
@@ -82,7 +84,7 @@ const NearViewportMount: React.FC<{
       return;
     }
     const rect = el.getBoundingClientRect();
-    if (rect.top <= window.innerHeight + 650 && rect.bottom >= -200) {
+    if (rect.top <= window.innerHeight + 950 && rect.bottom >= -200) {
       setShouldMount(true);
       return;
     }
@@ -93,7 +95,7 @@ const NearViewportMount: React.FC<{
           observer.disconnect();
         }
       },
-      { rootMargin: '650px 0px' }
+      { rootMargin: '950px 0px' }
     );
     observer.observe(el);
     return () => observer.disconnect();
@@ -152,6 +154,13 @@ const ServiceDetailModal = lazyWithRetry(
     })),
   NullFallbackComponent
 );
+const PortfolioModal = lazyWithRetry(
+  () =>
+    import('./components/Modals').then((m) => ({
+      default: m.PortfolioModal,
+    })),
+  NullFallbackComponent
+);
 const AboutModal = lazyWithRetry(
   () => import('./components/Modals').then((m) => ({ default: m.AboutModal })),
   NullFallbackComponent
@@ -170,9 +179,103 @@ const SiteEditorDrawer = lazyWithRetry(
 
 const STORAGE_KEY = 'nj_agency_site_config_v2';
 const LEGACY_STORAGE_KEY = 'nj_agency_site_config_v1';
+const OWNER_SESSION_KEY = 'nj_owner_unlocked_v1';
+const OWNER_ACCESS_CODE = 'nj2026';
 
 const SECTION_EASE: [number, number, number, number] = [0.16, 1, 0.3, 1];
-const SECTION_VIEWPORT = { once: true, amount: 0.12 } as const;
+const SECTION_VIEWPORT = { once: true, amount: 'some' } as const;
+
+const BackgroundVideoStage: React.FC = () => {
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const [videoFailed, setVideoFailed] = useState(false);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reducedMotion) {
+      video.pause();
+      return;
+    }
+
+    const attemptPlay = () => {
+      if (document.hidden) return;
+      video.muted = true;
+      const p = video.play();
+      if (p && typeof p.catch === 'function') {
+        p.catch(() => {});
+      }
+    };
+
+    attemptPlay();
+
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        video.pause();
+      } else {
+        attemptPlay();
+      }
+    };
+
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      video.pause();
+    };
+  }, []);
+
+  return (
+    <div
+      aria-hidden="true"
+      className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[#020513] flex items-center justify-center"
+    >
+      {/* Ambient deep-sea glow flanking desktop sides so 9:16 video integrates edge-to-edge */}
+      <div
+        className="hidden md:block absolute inset-0 opacity-75"
+        style={{
+          background:
+            'radial-gradient(ellipse 46% 78% at 50% 48%, rgba(37, 99, 235, 0.22) 0%, rgba(109, 40, 217, 0.12) 44%, rgba(2, 5, 19, 0) 76%)',
+        }}
+      />
+
+      {videoFailed ? (
+        <img
+          src="./assets/aistudio/bg_jellyfish_poster.jpg"
+          alt=""
+          decoding="async"
+          fetchPriority="high"
+          className="w-full h-full object-cover object-center md:object-contain md:[mask-image:radial-gradient(ellipse_74%_98%_at_50%_50%,black_58%,transparent_100%)] select-none opacity-85"
+        />
+      ) : (
+        <video
+          ref={videoRef}
+          src="./assets/aistudio/lv_0_20261204034808_5a8fa412.mp4"
+          poster="./assets/aistudio/bg_jellyfish_poster.jpg"
+          autoPlay
+          muted
+          loop
+          playsInline
+          preload="auto"
+          disablePictureInPicture
+          disableRemotePlayback
+          onError={() => setVideoFailed(true)}
+          style={{ transform: 'translate3d(0, 0, 0)' }}
+          className="w-full h-full object-cover object-center md:object-contain md:[mask-image:radial-gradient(ellipse_74%_98%_at_50%_50%,black_58%,transparent_100%)] select-none opacity-90"
+        />
+      )}
+
+      {/* Measured contrast scrim so all foreground cards & typography remain crystal clear */}
+      <div
+        className="absolute inset-0"
+        style={{
+          background:
+            'radial-gradient(ellipse 72% 76% at 50% 46%, rgba(2, 5, 19, 0.18) 0%, rgba(2, 5, 19, 0.56) 66%, rgba(2, 5, 19, 0.88) 100%), linear-gradient(180deg, rgba(2, 5, 19, 0.42) 0%, rgba(2, 5, 19, 0.22) 48%, rgba(2, 5, 19, 0.72) 100%)',
+        }}
+      />
+    </div>
+  );
+};
 
 const SocialIconSvg: React.FC<{ platform: SocialPlatform }> = ({ platform }) => {
   switch (platform) {
@@ -242,8 +345,7 @@ function mergeSiteConfig(raw: unknown): SiteConfig {
           (s: SectionLayoutItem) =>
             Boolean(s && typeof s === 'object' && s.id) &&
             s.id !== 'location-map' &&
-            s.id !== 'recent-work' &&
-            s.id !== 'portfolio'
+            s.id !== 'recent-work'
         )
       : [];
   const existingIds = new Set(savedSections.map((s: SectionLayoutItem) => s.id));
@@ -252,10 +354,32 @@ function mergeSiteConfig(raw: unknown): SiteConfig {
       (s.id === 'front-portrait' || s.id === 'hero') &&
       !existingIds.has(s.id)
   );
-  const mergedSections =
+  const combinedSections =
     savedSections.length > 0
       ? [...frontDefaults, ...savedSections]
       : DEFAULT_SITE_CONFIG.layout.sections;
+  const mergedSections: SectionLayoutItem[] = combinedSections.some(
+    (s) => s.id === 'portfolio'
+  )
+    ? combinedSections
+    : (() => {
+        const servicesIdx = combinedSections.findIndex(
+          (s) => s.id === 'services'
+        );
+        const portfolioEntry: SectionLayoutItem = {
+          id: 'portfolio',
+          label: 'Portfolio (Images & Videos)',
+          visible: true,
+        };
+        if (servicesIdx >= 0) {
+          return [
+            ...combinedSections.slice(0, servicesIdx + 1),
+            portfolioEntry,
+            ...combinedSections.slice(servicesIdx + 1),
+          ];
+        }
+        return [...combinedSections, portfolioEntry];
+      })();
 
   const videoEditingDefault =
     DEFAULT_SITE_CONFIG.services.items.find(
@@ -277,30 +401,53 @@ function mergeSiteConfig(raw: unknown): SiteConfig {
         )
     : DEFAULT_SITE_CONFIG.services.items;
 
-  const savedSpecialties: string[] = Array.isArray(parsed.about?.specialties)
-    ? parsed.about.specialties
-        .filter((s): s is string => typeof s === 'string')
-        .map((s: string) =>
-          s.trim().toLowerCase() === 'creative designer' ? 'Video Editor' : s
-        )
-    : DEFAULT_SITE_CONFIG.about.specialties;
+  const needsV2Seed = (parsed.schemaVersion ?? 1) < 2;
+  const needsV3Sync = (parsed.schemaVersion ?? 1) < 3;
+  const needsV4Sync = (parsed.schemaVersion ?? 1) < 4;
 
-  const savedStats = Array.isArray(parsed.about?.stats)
-    ? parsed.about.stats
-        .filter((st) => Boolean(st && typeof st === 'object'))
-        .map((st) => {
-          if (st.id === 'stat-clients' && st.value === '100+') {
-            return { ...st, value: '8' };
-          }
-          if (st.id === 'stat-rating' && st.value === '4.9/5') {
-            return { ...st, value: '4.0/5' };
-          }
-          if (st.id === 'stat-reach' && st.value === '1M+') {
-            return { ...st, value: '5' };
-          }
-          return st;
+  const baseServicesItems =
+    savedServicesItems.length > 0
+      ? needsV2Seed
+        ? [
+            ...savedServicesItems,
+            ...DEFAULT_SITE_CONFIG.services.items.filter(
+              (defItem) => !savedServicesItems.some((s) => s.id === defItem.id)
+            ),
+          ]
+        : savedServicesItems
+      : DEFAULT_SITE_CONFIG.services.items;
+
+  const mergedServicesItems = needsV4Sync
+    ? baseServicesItems
+        .filter((item) => item.id !== 'srv-digital-marketing')
+        .map((item) => {
+          const defMatch = DEFAULT_SITE_CONFIG.services.items.find(
+            (d) => d.id === item.id
+          );
+          if (!defMatch) return item;
+          return {
+            ...defMatch,
+            imageUrl: item.imageUrl,
+            imageFit: item.imageFit ?? defMatch.imageFit,
+          };
         })
-    : DEFAULT_SITE_CONFIG.about.stats;
+    : baseServicesItems;
+
+  const savedSpecialties: string[] = needsV4Sync
+    ? DEFAULT_SITE_CONFIG.about.specialties
+    : Array.isArray(parsed.about?.specialties)
+      ? parsed.about.specialties
+          .filter((s): s is string => typeof s === 'string')
+          .map((s: string) =>
+            s.trim().toLowerCase() === 'creative designer' ? 'Video Editor' : s
+          )
+      : DEFAULT_SITE_CONFIG.about.specialties;
+
+  const savedStats = needsV3Sync
+    ? DEFAULT_SITE_CONFIG.about.stats
+    : Array.isArray(parsed.about?.stats)
+      ? parsed.about.stats.filter((st) => Boolean(st && typeof st === 'object'))
+      : DEFAULT_SITE_CONFIG.about.stats;
 
   const hasLegacyTestimonials =
     Array.isArray(parsed.testimonials?.items) &&
@@ -318,20 +465,7 @@ function mergeSiteConfig(raw: unknown): SiteConfig {
       ? parsed.portfolio.projects.filter((p) => Boolean(p && typeof p === 'object'))
       : DEFAULT_SITE_CONFIG.portfolio.projects;
 
-  const needsV2Seed = (parsed.schemaVersion ?? 1) < 2;
-  const mergedServicesItems =
-    savedServicesItems.length > 0
-      ? needsV2Seed
-        ? [
-            ...savedServicesItems,
-            ...DEFAULT_SITE_CONFIG.services.items.filter(
-              (defItem) => !savedServicesItems.some((s) => s.id === defItem.id)
-            ),
-          ]
-        : savedServicesItems
-      : DEFAULT_SITE_CONFIG.services.items;
-
-  const mergedPortfolioProjects =
+  const basePortfolioProjects =
     safePortfolioProjects.length > 0
       ? needsV2Seed
         ? [
@@ -342,6 +476,20 @@ function mergeSiteConfig(raw: unknown): SiteConfig {
           ]
         : safePortfolioProjects
       : DEFAULT_SITE_CONFIG.portfolio.projects;
+
+  const mergedPortfolioProjects = needsV4Sync
+    ? basePortfolioProjects.map((proj) => {
+        const defMatch = DEFAULT_SITE_CONFIG.portfolio.projects.find(
+          (d) => d.id === proj.id
+        );
+        if (!defMatch) return proj;
+        return {
+          ...defMatch,
+          imageUrl: proj.imageUrl,
+          imageFit: proj.imageFit ?? defMatch.imageFit,
+        };
+      })
+    : basePortfolioProjects;
 
   const STALE_REEL1_URLS = new Set([
     './videos/ugc-reel-1-1795991839643.mp4',
@@ -387,12 +535,25 @@ function mergeSiteConfig(raw: unknown): SiteConfig {
   return {
     ...DEFAULT_SITE_CONFIG,
     ...parsed,
-    schemaVersion: 2,
+    schemaVersion: 4,
     brand: { ...DEFAULT_SITE_CONFIG.brand, ...parsed.brand },
     theme: { ...DEFAULT_SITE_CONFIG.theme, ...parsed.theme },
+    hero: {
+      ...DEFAULT_SITE_CONFIG.hero,
+      ...parsed.hero,
+      description: needsV4Sync
+        ? DEFAULT_SITE_CONFIG.hero.description
+        : parsed.hero?.description ?? DEFAULT_SITE_CONFIG.hero.description,
+      introSummary: needsV4Sync
+        ? DEFAULT_SITE_CONFIG.hero.introSummary
+        : parsed.hero?.introSummary ?? DEFAULT_SITE_CONFIG.hero.introSummary,
+    },
     portrait: {
       ...DEFAULT_SITE_CONFIG.portrait,
       ...parsed.portrait,
+      subtext: needsV4Sync
+        ? DEFAULT_SITE_CONFIG.portrait.subtext
+        : parsed.portrait?.subtext ?? DEFAULT_SITE_CONFIG.portrait.subtext,
       imageDataUrl: normalizedPortraitUrl,
     },
     services: {
@@ -403,11 +564,20 @@ function mergeSiteConfig(raw: unknown): SiteConfig {
     portfolio: {
       ...DEFAULT_SITE_CONFIG.portfolio,
       ...parsed.portfolio,
+      subtitle: needsV3Sync
+        ? DEFAULT_SITE_CONFIG.portfolio.subtitle
+        : parsed.portfolio?.subtitle ?? DEFAULT_SITE_CONFIG.portfolio.subtitle,
       projects: normalizedProjects,
     },
     about: {
       ...DEFAULT_SITE_CONFIG.about,
       ...parsed.about,
+      bio: needsV4Sync
+        ? DEFAULT_SITE_CONFIG.about.bio
+        : parsed.about?.bio ?? DEFAULT_SITE_CONFIG.about.bio,
+      expandedBio: needsV4Sync
+        ? DEFAULT_SITE_CONFIG.about.expandedBio
+        : parsed.about?.expandedBio ?? DEFAULT_SITE_CONFIG.about.expandedBio,
       specialties: savedSpecialties,
       stats: savedStats,
     },
@@ -419,12 +589,13 @@ function mergeSiteConfig(raw: unknown): SiteConfig {
           ? safeRecentVideos
           : DEFAULT_SITE_CONFIG.recentWork.videos,
     },
-    testimonials: hasLegacyTestimonials
-      ? DEFAULT_SITE_CONFIG.testimonials
-      : {
-          ...DEFAULT_SITE_CONFIG.testimonials,
-          ...parsed.testimonials,
-        },
+    testimonials:
+      needsV4Sync || hasLegacyTestimonials
+        ? DEFAULT_SITE_CONFIG.testimonials
+        : {
+            ...DEFAULT_SITE_CONFIG.testimonials,
+            ...parsed.testimonials,
+          },
     contact: {
       ...DEFAULT_SITE_CONFIG.contact,
       ...parsed.contact,
@@ -690,8 +861,8 @@ export default function App() {
               };
             });
           }
-        } else if (hasSavedLocalConfigRef.current) {
-          // Promote pre-existing local edits to server persistence automatically
+        } else if (hasSavedLocalConfigRef.current && ownerUnlocked) {
+          // Promote pre-existing local edits to server persistence only for owner
           await persistConfigToServer(config);
         }
       } catch {
@@ -758,9 +929,116 @@ export default function App() {
   }, []);
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [editMode, setEditMode] = useState(false);
-  const [editorOpen, setEditorOpen] = useState(false);
+  const [ownerUnlocked, setOwnerUnlocked] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    try {
+      const searchParams = new URLSearchParams(window.location.search);
+      const ownerParam = searchParams.get('owner');
+      const lockParam = searchParams.get('lock');
+      if (lockParam === '1') {
+        sessionStorage.removeItem(OWNER_SESSION_KEY);
+        return false;
+      }
+      if (
+        ownerParam === OWNER_ACCESS_CODE ||
+        window.location.hash === `#owner-${OWNER_ACCESS_CODE}`
+      ) {
+        sessionStorage.setItem(OWNER_SESSION_KEY, '1');
+        return true;
+      }
+      return sessionStorage.getItem(OWNER_SESSION_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+  const [ownerPromptOpen, setOwnerPromptOpen] = useState(false);
+  const [ownerCodeInput, setOwnerCodeInput] = useState('');
+  const [ownerCodeError, setOwnerCodeError] = useState('');
+  const [rawEditMode, setEditMode] = useState(false);
+  const [rawEditorOpen, setEditorOpen] = useState(false);
   const [editorTab, setEditorTab] = useState<EditorSectionKey>('services');
+  const ownerTapCountRef = useRef(0);
+  const ownerTapTimerRef = useRef<number | null>(null);
+
+  const editMode = ownerUnlocked && rawEditMode;
+  const editorOpen = ownerUnlocked && rawEditorOpen;
+
+  // Clean ?owner=... / #owner-... from address bar cleanly and support Ctrl+Shift+E owner hotkey
+  useEffect(() => {
+    try {
+      const url = new URL(window.location.href);
+      let cleaned = false;
+      if (url.searchParams.has('owner') || url.searchParams.has('lock')) {
+        url.searchParams.delete('owner');
+        url.searchParams.delete('lock');
+        cleaned = true;
+      }
+      if (url.hash === `#owner-${OWNER_ACCESS_CODE}`) {
+        url.hash = '';
+        cleaned = true;
+      }
+      if (cleaned) {
+        window.history.replaceState({}, '', url.pathname + url.search + url.hash);
+      }
+    } catch {
+      // Ignore history errors
+    }
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'e') {
+        e.preventDefault();
+        setOwnerUnlocked((prev) => {
+          if (prev) {
+            setEditMode((em) => !em);
+            return true;
+          }
+          setOwnerCodeInput('');
+          setOwnerCodeError('');
+          setOwnerPromptOpen(true);
+          return false;
+        });
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      if (ownerTapTimerRef.current !== null) {
+        window.clearTimeout(ownerTapTimerRef.current);
+      }
+      if (portraitStatusTimerRef.current !== null) {
+        window.clearTimeout(portraitStatusTimerRef.current);
+      }
+    };
+  }, []);
+
+  const handleFooterSecretTap = () => {
+    if (ownerUnlocked) return;
+    ownerTapCountRef.current += 1;
+    if (ownerTapTimerRef.current !== null) {
+      window.clearTimeout(ownerTapTimerRef.current);
+    }
+    if (ownerTapCountRef.current >= 5) {
+      ownerTapCountRef.current = 0;
+      setOwnerCodeInput('');
+      setOwnerCodeError('');
+      setOwnerPromptOpen(true);
+      return;
+    }
+    ownerTapTimerRef.current = window.setTimeout(() => {
+      ownerTapCountRef.current = 0;
+    }, 2400);
+  };
+
+  const lockOwnerEditing = () => {
+    try {
+      sessionStorage.removeItem(OWNER_SESSION_KEY);
+    } catch {
+      // Ignore storage error
+    }
+    setEditMode(false);
+    setEditorOpen(false);
+    setOwnerUnlocked(false);
+  };
 
   const updateConfig: React.Dispatch<React.SetStateAction<SiteConfig>> = (
     updater
@@ -772,6 +1050,10 @@ export default function App() {
   // Interactive modals
   const [introOpen, setIntroOpen] = useState(false);
   const [selectedService, setSelectedService] = useState<ServiceItem | null>(null);
+  const [portfolioModalState, setPortfolioModalState] = useState<{
+    open: boolean;
+    projectId: string | null;
+  }>({ open: false, projectId: null });
   const [aboutModalOpen, setAboutModalOpen] = useState(false);
   const [contactModalState, setContactModalState] = useState<{
     open: boolean;
@@ -865,6 +1147,7 @@ export default function App() {
   const activeTestimonial = config.testimonials.items[safeTestimonialIdx];
 
   const openEditorSection = (tab: EditorSectionKey) => {
+    if (!ownerUnlocked) return;
     setEditMode(true);
     setEditorTab(tab);
     setEditorOpen(true);
@@ -897,6 +1180,7 @@ export default function App() {
             key="front-portrait"
             config={config}
             editMode={editMode}
+            canEdit={ownerUnlocked}
             onChange={updateConfig}
             onOpenEditor={openEditorSection}
             onUploadPhoto={() => quickPhotoInputRef.current?.click()}
@@ -1159,16 +1443,17 @@ export default function App() {
                   }
                 />
 
-                <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
-                  <button
-                    type="button"
-                    onClick={() => openEditorSection('services')}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-violet-600/20 hover:bg-violet-600/35 text-xs font-medium text-violet-100 border border-violet-400/35 transition-colors"
-                  >
-                    <Upload className="w-3.5 h-3.5 text-violet-300" />
-                    <span>Edit / Upload Service Images</span>
-                  </button>
-                  {editMode && (
+                {ownerUnlocked && (
+                  <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => openEditorSection('services')}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-violet-600/20 hover:bg-violet-600/35 text-xs font-medium text-violet-100 border border-violet-400/35 transition-colors"
+                    >
+                      <Upload className="w-3.5 h-3.5 text-violet-300" />
+                      <span>Edit / Upload Service Images</span>
+                    </button>
+                    {editMode && (
                     <button
                       type="button"
                       onClick={() =>
@@ -1200,7 +1485,8 @@ export default function App() {
                       Add Service Card
                     </button>
                   )}
-                </div>
+                  </div>
+                )}
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5 2xl:gap-6">
@@ -1591,6 +1877,22 @@ export default function App() {
         );
 
       case 'portfolio':
+        return (
+          <PortfolioShowcaseSection
+            key="portfolio"
+            config={config}
+            editMode={editMode}
+            canEdit={ownerUnlocked}
+            onChange={updateConfig}
+            onOpenProjectModal={(projectId) =>
+              setPortfolioModalState({ open: true, projectId })
+            }
+            onRequestInquiry={(subject) =>
+              setContactModalState({ open: true, subject })
+            }
+          />
+        );
+
       case 'recent-work':
         return null;
 
@@ -1880,27 +2182,10 @@ export default function App() {
     <MotionConfig reducedMotion="user">
       <div
         id="top"
-        className="relative min-h-screen bg-[#030306] text-slate-100 overflow-x-clip"
+        className="relative min-h-screen bg-[#020513] text-slate-100 overflow-x-clip"
       >
-        {/* Full-Screen HD Background (Seamless Pure Black Studio Framing on All Screens) */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[#030306] flex items-center justify-center"
-        >
-          <img
-            src="./assets/aistudio/Carbon_Sliver_381fc44d.jpg"
-            alt=""
-            decoding="async"
-            fetchPriority="high"
-            className="w-full h-full object-cover object-[50%_30%] md:object-contain md:object-center contrast-[1.06] brightness-[0.86] saturate-[1.08] select-none"
-          />
-          <div
-            className="absolute inset-0"
-            style={{
-              background: `radial-gradient(ellipse 68% 72% at 50% 45%, rgba(3, 3, 6, 0.16) 0%, rgba(3, 3, 6, 0.68) 65%, rgba(3, 3, 6, 0.94) 100%), linear-gradient(180deg, rgba(3, 3, 6, 0.45) 0%, rgba(3, 3, 6, 0.25) 45%, rgba(3, 3, 6, 0.78) 100%)`,
-            }}
-          />
-        </div>
+        {/* Full-Screen GPU-Optimized Background Video */}
+        <BackgroundVideoStage />
 
         {/* Hidden Global Photo Uploader Inputs */}
         <input
@@ -1940,6 +2225,12 @@ export default function App() {
                 className="hover:text-white transition-colors whitespace-nowrap shrink-0 py-1 border-b-2 border-transparent hover:border-violet-400"
               >
                 Services
+              </a>
+              <a
+                href="#portfolio"
+                className="hover:text-white transition-colors whitespace-nowrap shrink-0 py-1 border-b-2 border-transparent hover:border-violet-400"
+              >
+                Portfolio
               </a>
               <a
                 href="#about"
@@ -1993,6 +2284,7 @@ export default function App() {
             <div className="md:hidden px-6 pb-5 pt-2 border-t border-white/10 bg-[#08051a] space-y-2">
               {[
                 { label: 'Services', href: '#services' },
+                { label: 'Portfolio', href: '#portfolio' },
                 { label: 'About', href: '#about' },
                 { label: 'Reviews', href: '#testimonials' },
                 { label: 'Contact', href: '#contact' },
@@ -2021,7 +2313,7 @@ export default function App() {
           )}
         </header>
 
-        {/* Inline Edit Mode Helper Strip */}
+        {/* Inline Edit Mode Helper Strip (Owner Only) */}
         {editMode && (
           <div className="relative z-30 bg-violet-950/95 border-b border-violet-400/35 px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-center gap-3 text-xs text-violet-100">
             <span>
@@ -2046,6 +2338,14 @@ export default function App() {
               <Check className="w-3.5 h-3.5" />
               <span>Done Editing</span>
             </button>
+            <button
+              type="button"
+              onClick={lockOwnerEditing}
+              className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-rose-500/20 hover:bg-rose-500/35 border border-rose-400/30 text-rose-100 font-medium transition-colors"
+            >
+              <Lock className="w-3.5 h-3.5" />
+              <span>Lock Site</span>
+            </button>
           </div>
         )}
 
@@ -2068,7 +2368,9 @@ export default function App() {
             <div className="flex flex-col md:flex-row items-center justify-between gap-6">
               {/* Brand Lockup */}
               <div className="flex items-center gap-3">
-                <NJEmblem monogram={config.brand.monogram} size={38} />
+                <div onClick={handleFooterSecretTap} className="select-none">
+                  <NJEmblem monogram={config.brand.monogram} size={38} />
+                </div>
                 <div>
                   <div className="font-display text-base font-bold text-white leading-tight">
                     <InlineEditableText
@@ -2116,6 +2418,12 @@ export default function App() {
                   className="hover:text-white transition-colors"
                 >
                   Services
+                </a>
+                <a
+                  href="#portfolio"
+                  className="hover:text-white transition-colors"
+                >
+                  Portfolio
                 </a>
                 <a href="#about" className="hover:text-white transition-colors">
                   About
@@ -2189,22 +2497,24 @@ export default function App() {
               </div>
 
               <div className="text-slate-500 text-center sm:text-right flex flex-wrap items-center gap-3 justify-center sm:justify-end">
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (editMode) {
-                      setEditMode(false);
-                      setEditorOpen(false);
-                    } else {
-                      setEditMode(true);
-                      setEditorOpen(true);
-                    }
-                  }}
-                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/[0.06] hover:bg-violet-600/35 border border-white/15 text-[11px] font-medium text-slate-200 hover:text-white transition-colors"
-                >
-                  <Pencil className="w-3 h-3 text-violet-300" />
-                  <span>{editMode ? 'Exit Edit Mode' : 'Edit Site'}</span>
-                </button>
+                {ownerUnlocked && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (editMode) {
+                        setEditMode(false);
+                        setEditorOpen(false);
+                      } else {
+                        setEditMode(true);
+                        setEditorOpen(true);
+                      }
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/[0.06] hover:bg-violet-600/35 border border-white/15 text-[11px] font-medium text-slate-200 hover:text-white transition-colors"
+                  >
+                    <Pencil className="w-3 h-3 text-violet-300" />
+                    <span>{editMode ? 'Exit Edit Mode' : 'Edit Site'}</span>
+                  </button>
+                )}
                 <InlineEditableText
                   value={config.brand.copyright}
                   editMode={editMode}
@@ -2267,6 +2577,21 @@ export default function App() {
                 onClose={() => setSelectedService(null)}
                 onInquire={(srvTitle) =>
                   setContactModalState({ open: true, subject: srvTitle })
+                }
+              />
+            )}
+
+            {portfolioModalState.open && (
+              <PortfolioModal
+                projects={config.portfolio.projects}
+                ugcVideos={config.recentWork.videos}
+                initialProjectId={portfolioModalState.projectId}
+                monogram={config.brand.monogram}
+                onClose={() =>
+                  setPortfolioModalState({ open: false, projectId: null })
+                }
+                onInquire={(projectTitle) =>
+                  setContactModalState({ open: true, subject: projectTitle })
                 }
               />
             )}
@@ -2341,6 +2666,85 @@ export default function App() {
                 }}
                 onClose={() => setEditorOpen(false)}
               />
+            )}
+            {ownerPromptOpen && (
+              <div
+                className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80"
+                role="dialog"
+                aria-modal="true"
+                aria-label="Owner Access"
+                onClick={() => setOwnerPromptOpen(false)}
+              >
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (ownerCodeInput.trim() === OWNER_ACCESS_CODE) {
+                      try {
+                        sessionStorage.setItem(OWNER_SESSION_KEY, '1');
+                      } catch {
+                        // Ignore storage errors
+                      }
+                      setOwnerUnlocked(true);
+                      setEditMode(true);
+                      setOwnerPromptOpen(false);
+                      setOwnerCodeError('');
+                    } else {
+                      setOwnerCodeError('Incorrect access code.');
+                    }
+                  }}
+                  onClick={(e) => e.stopPropagation()}
+                  className="w-full max-w-sm rounded-2xl bg-[#0b081d] border border-violet-500/35 p-6 shadow-[0_24px_80px_rgba(0,0,0,0.92)] space-y-4"
+                >
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2">
+                      <Lock className="w-4 h-4 text-violet-300" />
+                      <h3 className="font-display text-base font-bold text-white">
+                        Owner Access
+                      </h3>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setOwnerPromptOpen(false)}
+                      aria-label="Close owner access modal"
+                      className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition-colors"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                  <p className="text-xs text-slate-400">
+                    Public editing is locked. Enter owner code to enable editing.
+                  </p>
+                  <input
+                    type="password"
+                    autoFocus
+                    value={ownerCodeInput}
+                    onChange={(e) => {
+                      setOwnerCodeInput(e.target.value);
+                      setOwnerCodeError('');
+                    }}
+                    placeholder="Enter owner code"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#070415] border border-white/15 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-violet-400"
+                  />
+                  {ownerCodeError && (
+                    <p className="text-xs text-rose-300">{ownerCodeError}</p>
+                  )}
+                  <div className="flex items-center justify-end gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setOwnerPromptOpen(false)}
+                      className="px-4 py-2 rounded-full text-xs font-medium text-slate-300 hover:text-white hover:bg-white/10 transition-colors"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      className="neon-cta-btn px-5 py-2 rounded-full text-xs font-semibold text-white"
+                    >
+                      Unlock
+                    </button>
+                  </div>
+                </form>
+              </div>
             )}
           </Suspense>
         </ComponentErrorBoundary>

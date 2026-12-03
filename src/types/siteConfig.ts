@@ -40,7 +40,11 @@ export interface RecentWorkVideo {
   format: string;
   caption: string;
   duration: string;
-  posterKey: 'skincare' | 'tech';
+  posterKey?: 'skincare' | 'tech';
+  posterUrl?: string;
+  category?: string;
+  client?: string;
+  metric?: string;
   videoUrl: string;
 }
 

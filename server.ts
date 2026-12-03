@@ -102,11 +102,11 @@ function buildSystemInstruction(ctx?: SiteContextPayload): string {
           })
           .join('\n')
       : [
-          '1. Meta Ads (Target. Reach. Convert.): Precision Facebook & Instagram ad funnels for ROAS, leads, and customer acquisition.',
-          '2. Digital Marketing (Grow Your Brand.): Full-funnel acquisition roadmaps, CRO audits, retention, and cross-channel attribution.',
-          '3. Social Media Marketing (Engage. Grow. Thrive.): Short-form Reels, TikTok, Facebook, and YouTube growth engines.',
-          '4. Shopify (Sell More Online.): High-converting Shopify store builds, product page persuasion, and checkout optimization.',
-          '5. Video Editing (Cut. Captivate. Convert.): High-retention Reels, TikToks, YouTube edits, and scroll-stopping video ads.',
+          '1. Meta Ads & Paid Advertising: Paid Ads Management, Social Media Marketing, Content Creation, Branding & Identity, and Strategy Consulting.',
+          '2. Social Media Marketing (Turn Followers into Loyal Customers.): Reels, TikTok, Facebook, and YouTube content built for engagement and growth.',
+          '3. SEO Optimization (Rank Higher. Get More Traffic.): On-Page SEO, Technical SEO, Off-Page SEO, and Keyword Strategy to rank higher on Google.',
+          '4. Video Editing & Ad Creatives (Think Smart. Market Better.): High-ROAS Reels, unboxing videos, and conversion video ads.',
+          '5. AI Image Generation & AI Video Generation: Studio-quality AI visuals and AI UGC product showcase videos.',
         ].join('\n');
 
   const portfolioText =
@@ -122,17 +122,17 @@ function buildSystemInstruction(ctx?: SiteContextPayload): string {
               }`
           )
           .join('\n')
-      : 'Featured case studies include +240% Organic Reach for Veloce Apparel, 4.2x Blended ROAS for TechVision Solutions, $185K+/mo Shopify Revenue for Aura Botanics, and 2.6x higher Ad CTR for Creative Branding.';
+      : 'Featured work includes Meta Lead Gen Campaign (8,475 Leads at $1.74 CPL, 27.86x ROAS), E-commerce Store Growth ($11,527.88 sales, 274 orders, 3.39% CVR), Boost Sales Ad Creatives, and Short Product Video Reels.';
 
   const statsText =
     ctx?.about?.stats && ctx.about.stats.length > 0
       ? ctx.about.stats.map((st) => `${st.value} ${st.label}`).join(', ')
-      : '8 Happy Clients, 4.0/5 Client Satisfaction, 5 Reach Delivered';
+      : '5 Happy Clients, 4.7/5 Client Rating, 3 Projects Done';
 
   const specialtiesText =
     ctx?.about?.specialties && ctx.about.specialties.length > 0
       ? ctx.about.specialties.join(', ')
-      : 'Meta Ads Expert, Social Media Strategist, Shopify Specialist, Video Editor';
+      : 'Meta Ads & Paid Advertising, Social Media Marketing, SEO Optimization, Video Editing & Ad Creatives, AI Image Generation, AI Video Generation';
 
   const testimonialsText =
     ctx?.testimonials && ctx.testimonials.length > 0
@@ -314,7 +314,14 @@ async function startServer() {
     '/videos',
     express.static(path.resolve(__dirname, 'public', 'videos'), {
       acceptRanges: true,
-      maxAge: '1h',
+      maxAge: '7d',
+    })
+  );
+  app.use(
+    '/assets',
+    express.static(path.resolve(__dirname, 'public', 'assets'), {
+      acceptRanges: true,
+      maxAge: '7d',
     })
   );
 

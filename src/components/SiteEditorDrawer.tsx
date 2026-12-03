@@ -5,8 +5,10 @@ import {
   Download,
   Eye,
   EyeOff,
+  Film,
   Image as ImageIcon,
   Layers,
+  Loader2,
   Palette,
   Plus,
   RotateCcw,
@@ -22,6 +24,7 @@ import {
   SiteConfig,
 } from '../types/siteConfig';
 import { compressImageFileToDataUrl } from '../utils/imageUpload';
+import { formatVideoDuration, uploadUgcVideoFile } from '../utils/videoStorage';
 
 interface SiteEditorDrawerProps {
   config: SiteConfig;
@@ -38,6 +41,7 @@ const TABS: { key: EditorSectionKey; label: string }[] = [
   { key: 'portrait', label: 'Front Image' },
   { key: 'hero', label: 'Hero' },
   { key: 'services', label: 'Services' },
+  { key: 'portfolio', label: 'Portfolio' },
   { key: 'about', label: 'About' },
   { key: 'testimonials', label: 'Reviews' },
   { key: 'contact', label: 'Contact & Map' },
@@ -88,6 +92,8 @@ export const SiteEditorDrawer: React.FC<SiteEditorDrawerProps> = ({
   const uploadingServiceIdxRef = useRef<number | null>(null);
   const portfolioImageInputRef = useRef<HTMLInputElement | null>(null);
   const uploadingProjectIdxRef = useRef<number | null>(null);
+  const [uploadingVideoId, setUploadingVideoId] = useState<string | null>(null);
+  const [videoUploadPct, setVideoUploadPct] = useState<number>(0);
   const [importError, setImportError] = useState('');
   const [confirmReset, setConfirmReset] = useState(false);
   const [restoreStatus, setRestoreStatus] = useState('');
@@ -163,6 +169,84 @@ export const SiteEditorDrawer: React.FC<SiteEditorDrawerProps> = ({
       // Ignore invalid image files
     } finally {
       uploadingProjectIdxRef.current = null;
+    }
+  };
+
+  const handlePortfolioVideoFileUpload = async (
+    videoId: string,
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setUploadingVideoId(videoId);
+    setVideoUploadPct(5);
+    try {
+      const tempObjUrl = URL.createObjectURL(file);
+      const measuredDuration = await new Promise<string | null>((resolve) => {
+        const probe = document.createElement('video');
+        probe.preload = 'metadata';
+        probe.src = tempObjUrl;
+        probe.onloadedmetadata = () => {
+          const formatted = Number.isFinite(probe.duration)
+            ? formatVideoDuration(probe.duration)
+            : null;
+          URL.revokeObjectURL(tempObjUrl);
+          resolve(formatted);
+        };
+        probe.onerror = () => {
+          URL.revokeObjectURL(tempObjUrl);
+          resolve(null);
+        };
+      });
+
+      const result = await uploadUgcVideoFile(videoId, file, (pct) => {
+        setVideoUploadPct(pct);
+      });
+
+      onChange({
+        ...config,
+        recentWork: {
+          ...config.recentWork,
+          videos: config.recentWork.videos.map((v) =>
+            v.id === videoId
+              ? {
+                  ...v,
+                  videoUrl: result.url,
+                  duration: measuredDuration || v.duration,
+                }
+              : v
+          ),
+        },
+      });
+    } catch {
+      // Ignore invalid video files
+    } finally {
+      setUploadingVideoId(null);
+      setVideoUploadPct(0);
+    }
+  };
+
+  const handleVideoPosterUpload = async (
+    videoId: string,
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const dataUrl = await compressImageFileToDataUrl(file, 960, 0.86);
+      onChange({
+        ...config,
+        recentWork: {
+          ...config.recentWork,
+          videos: config.recentWork.videos.map((v) =>
+            v.id === videoId ? { ...v, posterUrl: dataUrl } : v
+          ),
+        },
+      });
+    } catch {
+      // Ignore invalid images
     }
   };
 
@@ -1405,6 +1489,241 @@ export const SiteEditorDrawer: React.FC<SiteEditorDrawerProps> = ({
                 />
               </div>
             ))}
+
+            {/* Portfolio Videos Manager */}
+            <div className="pt-4 border-t border-white/10 space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-white">
+                  <Film className="w-3.5 h-3.5 text-blue-400" />
+                  Portfolio Videos ({config.recentWork.videos.length})
+                </span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onChange({
+                      ...config,
+                      recentWork: {
+                        ...config.recentWork,
+                        videos: [
+                          ...config.recentWork.videos,
+                          {
+                            id: `ugc-reel-${Date.now()}`,
+                            title: `Video Project ${config.recentWork.videos.length + 1}`,
+                            format: 'Video Showcase',
+                            category: 'Video & Ads',
+                            client: 'Client Brand',
+                            metric: 'Featured Video',
+                            caption: 'Engaging short video made to bring views and customers.',
+                            duration: '0:15',
+                            videoUrl: '',
+                          },
+                        ],
+                      },
+                    })
+                  }
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-blue-600 hover:bg-blue-500 text-[11px] font-semibold text-white"
+                >
+                  <Plus className="w-3 h-3" /> Add Video
+                </button>
+              </div>
+
+              {config.recentWork.videos.map((vid, vIdx) => {
+                const isUploading = uploadingVideoId === vid.id;
+                return (
+                  <div
+                    key={vid.id}
+                    className="p-3.5 rounded-xl bg-white/[0.03] border border-white/10 space-y-3"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-semibold text-blue-300">
+                        Video #{vIdx + 1}
+                      </span>
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          disabled={vIdx === 0}
+                          onClick={() => {
+                            if (vIdx === 0) return;
+                            const next = [...config.recentWork.videos];
+                            [next[vIdx - 1], next[vIdx]] = [next[vIdx], next[vIdx - 1]];
+                            onChange({
+                              ...config,
+                              recentWork: { ...config.recentWork, videos: next },
+                            });
+                          }}
+                          className="p-1 text-slate-400 hover:text-white disabled:opacity-30"
+                          aria-label={`Move ${vid.title} up`}
+                        >
+                          <ArrowUp className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={vIdx === config.recentWork.videos.length - 1}
+                          onClick={() => {
+                            if (vIdx === config.recentWork.videos.length - 1) return;
+                            const next = [...config.recentWork.videos];
+                            [next[vIdx], next[vIdx + 1]] = [next[vIdx + 1], next[vIdx]];
+                            onChange({
+                              ...config,
+                              recentWork: { ...config.recentWork, videos: next },
+                            });
+                          }}
+                          className="p-1 text-slate-400 hover:text-white disabled:opacity-30"
+                          aria-label={`Move ${vid.title} down`}
+                        >
+                          <ArrowDown className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onChange({
+                              ...config,
+                              recentWork: {
+                                ...config.recentWork,
+                                videos: config.recentWork.videos.filter(
+                                  (v) => v.id !== vid.id
+                                ),
+                              },
+                            })
+                          }
+                          className="p-1 text-slate-400 hover:text-rose-400"
+                          aria-label={`Delete ${vid.title}`}
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <label className="relative overflow-hidden inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-violet-600 hover:bg-violet-500 text-[11px] font-semibold text-white cursor-pointer transition-colors">
+                        {isUploading ? (
+                          <>
+                            <Loader2 className="w-3 h-3 animate-spin" />
+                            <span>{videoUploadPct}%</span>
+                          </>
+                        ) : (
+                          <>
+                            <Upload className="w-3 h-3" />
+                            <span>{vid.videoUrl ? 'Replace Video' : 'Upload MP4/MOV'}</span>
+                          </>
+                        )}
+                        <input
+                          type="file"
+                          accept="video/mp4,video/webm,video/quicktime,.mp4,.mov,.webm,.m4v"
+                          disabled={isUploading}
+                          onChange={(e) => void handlePortfolioVideoFileUpload(vid.id, e)}
+                          className="hidden"
+                        />
+                      </label>
+
+                      <label className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-[11px] text-slate-200 cursor-pointer transition-colors">
+                        <ImageIcon className="w-3 h-3 text-violet-300" />
+                        <span>{vid.posterUrl ? 'Replace Cover' : 'Cover Photo'}</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          onChange={(e) => void handleVideoPosterUpload(vid.id, e)}
+                          className="hidden"
+                        />
+                      </label>
+                    </div>
+
+                    <InputField
+                      label="Video URL / Path (MP4, YouTube, Vimeo, Drive)"
+                      value={vid.videoUrl}
+                      onChange={(v) => {
+                        const next = [...config.recentWork.videos];
+                        next[vIdx] = { ...vid, videoUrl: v };
+                        onChange({
+                          ...config,
+                          recentWork: { ...config.recentWork, videos: next },
+                        });
+                      }}
+                    />
+
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <InputField
+                        label="Video Title"
+                        value={vid.title}
+                        onChange={(v) => {
+                          const next = [...config.recentWork.videos];
+                          next[vIdx] = { ...vid, title: v };
+                          onChange({
+                            ...config,
+                            recentWork: { ...config.recentWork, videos: next },
+                          });
+                        }}
+                      />
+                      <InputField
+                        label="Format / Label"
+                        value={vid.format}
+                        onChange={(v) => {
+                          const next = [...config.recentWork.videos];
+                          next[vIdx] = { ...vid, format: v };
+                          onChange({
+                            ...config,
+                            recentWork: { ...config.recentWork, videos: next },
+                          });
+                        }}
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-2">
+                      <InputField
+                        label="Duration"
+                        value={vid.duration}
+                        onChange={(v) => {
+                          const next = [...config.recentWork.videos];
+                          next[vIdx] = { ...vid, duration: v };
+                          onChange({
+                            ...config,
+                            recentWork: { ...config.recentWork, videos: next },
+                          });
+                        }}
+                      />
+                      <InputField
+                        label="Client"
+                        value={vid.client ?? ''}
+                        onChange={(v) => {
+                          const next = [...config.recentWork.videos];
+                          next[vIdx] = { ...vid, client: v };
+                          onChange({
+                            ...config,
+                            recentWork: { ...config.recentWork, videos: next },
+                          });
+                        }}
+                      />
+                      <InputField
+                        label="Result"
+                        value={vid.metric ?? ''}
+                        onChange={(v) => {
+                          const next = [...config.recentWork.videos];
+                          next[vIdx] = { ...vid, metric: v };
+                          onChange({
+                            ...config,
+                            recentWork: { ...config.recentWork, videos: next },
+                          });
+                        }}
+                      />
+                    </div>
+
+                    <InputField
+                      label="Caption"
+                      value={vid.caption}
+                      multiline
+                      onChange={(v) => {
+                        const next = [...config.recentWork.videos];
+                        next[vIdx] = { ...vid, caption: v };
+                        onChange({
+                          ...config,
+                          recentWork: { ...config.recentWork, videos: next },
+                        });
+                      }}
+                    />
+                  </div>
+                );
+              })}
+            </div>
           </div>
         )}
 
