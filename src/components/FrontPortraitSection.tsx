@@ -202,9 +202,9 @@ export const FrontPortraitSection: React.FC<FrontPortraitSectionProps> = ({
             />
 
             <motion.div
-              initial={{ opacity: 0, y: 20, scale: 0.98 }}
+              initial={false}
               animate={{ opacity: 1, y: 0, scale: 1 }}
-              transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
+              transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
               style={{
                 transformPerspective: 1200,
                 transformStyle: 'preserve-3d',
@@ -585,9 +585,9 @@ export const FrontPortraitSection: React.FC<FrontPortraitSectionProps> = ({
 
           {/* Right Editorial Profile Column */}
           <motion.div
-            initial={{ opacity: 0, y: 20 }}
+            initial={false}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.55, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
+            transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
             className="lg:col-span-5 space-y-5"
           >
             <div className="flex flex-wrap items-center gap-3">

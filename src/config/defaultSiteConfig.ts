@@ -1,7 +1,7 @@
 import { SiteConfig } from '../types/siteConfig';
 
 export const DEFAULT_SITE_CONFIG: SiteConfig = {
-  schemaVersion: 4,
+  schemaVersion: 5,
   brand: {
     monogram: 'NJ',
     name: 'Nazar Jalalzai',
@@ -50,7 +50,7 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
       'We help businesses grow online with Meta Ads & Paid Advertising, Social Media Marketing, SEO Optimization, Video Editing, and AI Creative Content.',
   },
   portrait: {
-    imageDataUrl: '',
+    imageDataUrl: './assets/site/portrait.webp',
     caption: 'Nazar Jalalzai',
     badgeText: 'Founder & Digital Marketer',
     headline: 'Helping Your Business Grow Online',
@@ -81,6 +81,8 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
           '1-on-1 Growth Strategy & Marketing Consulting',
         ],
         iconKey: 'meta-ads',
+        imageUrl: './assets/site/srv-meta-ads.webp',
+        imageFit: 'contain',
       },
       {
         id: 'srv-social-media',
@@ -95,6 +97,8 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
           'Monthly growth tracking for followers, clicks, and sales',
         ],
         iconKey: 'social-media',
+        imageUrl: './assets/site/srv-social-media.webp',
+        imageFit: 'contain',
       },
       {
         id: 'srv-shopify',
@@ -110,6 +114,8 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
           'Keyword Strategy — Target searches that bring real buyers',
         ],
         iconKey: 'analytics',
+        imageUrl: './assets/site/srv-shopify.webp',
+        imageFit: 'contain',
       },
       {
         id: 'srv-video-editing',
@@ -124,6 +130,8 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
           'Smooth cuts, clean color grading, and crisp audio',
         ],
         iconKey: 'video-editing',
+        imageUrl: './assets/site/srv-video-editing.webp',
+        imageFit: 'contain',
       },
       {
         id: 'srv-ai-image',
@@ -138,6 +146,7 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
           'Clean custom edits ready for any ad size',
         ],
         iconKey: 'ai-image',
+        imageUrl: './assets/site/srv-ai-image.webp',
         imageFit: 'contain',
       },
       {
@@ -153,6 +162,7 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
           'Fast testing clips to see which video sells best',
         ],
         iconKey: 'ai-video',
+        imageUrl: './assets/site/srv-ai-video.webp',
         imageFit: 'contain',
       },
     ],
@@ -203,98 +213,72 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
     ctaText: 'View All Projects',
     projects: [
       {
-        id: 'proj-social-campaign',
-        title: 'Meta Lead Gen Campaign',
-        category: 'Meta Ads & Lead Generation',
-        visualType: 'social-phone',
-        metric: '8,475 Leads at $1.74 CPL · 27.86x ROAS',
-        client: 'Lead Gen Master Account',
-        summary:
-          'Managed high-intent Facebook & Instagram Lead Gen campaigns generating 8,475 qualified leads at $1.74 cost per lead.',
-        strategy:
-          'Combined Advantage+ Audience, Lookalike, and Retargeting campaigns with clear offer creatives and optimized lead forms.',
-        outcome:
-          'Achieved 26.24% conversion rate, 4.26% CTR, and $421,100+ estimated leads value across active campaigns.',
-        tags: ['Meta Ads', 'Lead Generation', '27.86x ROAS'],
-      },
-      {
-        id: 'proj-brand-growth',
-        title: 'Brand Growth Strategy',
-        category: 'Meta Ads & Sales',
-        visualType: 'growth-bars',
-        metric: '4.2x Return on Ad Spend',
-        client: 'TechVision Solutions',
-        summary:
-          'Helped the brand grow from small local tests to getting daily leads and customer calls online.',
-        strategy:
-          'Tested different ad messages for different buyers and sent them to fast, simple signup pages.',
-        outcome:
-          'Brought in quality customer leads in 3 months at a 41% lower cost per call.',
-        tags: ['Meta Ads', 'More Leads', 'Better Pages'],
-      },
-      {
-        id: 'proj-ecommerce-store',
-        title: 'E-commerce Store Growth',
-        category: 'Conversion & Traffic Scaling',
-        visualType: 'ecommerce-cart',
-        metric: '$11,527.88 Sales · 274 Orders · 3.39% CVR',
-        client: 'Aura Botanics',
-        summary:
-          'Optimized their online store for mobile buyers, lifting conversion rate by 389% and driving 274 orders.',
-        strategy:
-          'Cleaned up product pages, streamlined mobile checkout, and paired the store with targeted social traffic.',
-        outcome:
-          'Reached 3.39% conversion rate (+389%) and $11,527.88 in total tracked store sales.',
-        tags: ['E-commerce', 'Store Growth', '274 Orders'],
-      },
-      {
-        id: 'proj-creative-branding',
-        title: 'Boost Sales Ad Creative',
-        category: 'Social & Ad Poster Design',
-        visualType: 'brand-cube',
-        metric: 'Scroll-Stopping Conversion Ad Design',
-        client: 'Campaign Creative Series',
-        summary:
-          'Designed bold, high-contrast social ad creatives ("Let Us Boost Your Sales") made to stop scrolling instantly.',
-        strategy:
-          'Paired punchy headline typography with memorable visual storytelling and bold blue contrast for feeds.',
-        outcome:
-          'Improved ad click-through engagement and helped campaigns stand out cleanly on social feeds.',
-        tags: ['Ad Poster', 'Graphic Design', 'High CTR'],
-      },
-      {
-        id: 'proj-social-ad-designs',
-        title: 'Brand Style Guide & Social Ad Designs',
-        category: 'Graphic & Ad Design',
+        id: 'proj-1796403874943',
+        title: 'NK Collection',
+        category: 'Logo Design',
         visualType: 'design-board',
-        imageUrl: './assets/aistudio/WhatsApp_Image_2026-11-30_at_1.48.03_PM_117394c8.jpeg',
+        imageUrl: './assets/site/proj-nk-collection.webp',
         imageFit: 'contain',
-        metric: 'Scroll-Stopping Ad & Brand Graphics',
-        client: 'Brand Design Collection',
+        metric: 'Custom Brand Work',
+        client: 'Client Brand',
         summary:
-          'Clean, bold social media posts, brand hero concepts, and ad visuals designed to look sharp on every screen.',
+          'High-impact visual design and campaign work tailored for growth.',
         strategy:
-          'Used clear headlines, balanced neon colors, and strong focal framing so buyers stop scrolling and click.',
+          'Clean visual hierarchy and persuasive messaging built for mobile.',
         outcome:
-          'Gave brands a cleaner, more trusted look and helped bring more ad clicks and profile visits.',
-        tags: ['Post Designs', 'Brand Style', 'Social Graphics'],
+          'Delivered scroll-stopping assets ready for ads and social feeds.',
+        tags: ['Design', 'Portfolio'],
       },
       {
-        id: 'proj-ai-visual-designs',
-        title: 'Carbon Sliver 3D Luxury Ad Visual',
-        category: 'AI Creative Design',
+        id: 'proj-1796403835179',
+        title: 'Luxury Perfume Website Banner',
+        category: 'Website Hero Banner',
         visualType: 'design-board',
-        imageUrl: './assets/aistudio/Carbon_Sliver_381fc44d.jpg',
+        imageUrl: './assets/site/proj-laathani-banner.webp',
         imageFit: 'contain',
-        metric: 'Custom AI Product Photography & Art',
-        client: 'Carbon Sliver Fragrance',
+        metric: 'Custom Brand Work',
+        client: 'Client Brand',
         summary:
-          'Custom AI-generated luxury perfume product photography and dark dramatic creative scenes made for campaigns.',
+          'High-impact visual design and campaign work tailored for growth.',
         strategy:
-          'Combined modern AI image generation with precision lighting and texture styling to create studio-grade visuals.',
+          'Clean visual hierarchy and persuasive messaging built for mobile.',
         outcome:
-          'Ready-to-post luxury product creative that stands out immediately on Instagram, Facebook, and landing pages.',
-        tags: ['AI Images', 'Product Scenes', 'Creative Design'],
+          'Delivered scroll-stopping assets ready for ads and social feeds.',
+        tags: ['Design', 'Portfolio'],
+      },
+      {
+        id: 'proj-1796403752114',
+        title: 'Luxury Perfume Website Banner',
+        category: 'E-commerce Design',
+        visualType: 'design-board',
+        imageUrl: './assets/site/proj-oud-roses-banner.webp',
+        imageFit: 'contain',
+        metric: 'Custom Brand Work',
+        client: 'Client Brand',
+        summary:
+          'High-impact visual design and campaign work tailored for growth.',
+        strategy:
+          'Clean visual hierarchy and persuasive messaging built for mobile.',
+        outcome:
+          'Delivered scroll-stopping assets ready for ads and social feeds.',
+        tags: ['Design', 'Portfolio'],
+      },
+      {
+        id: 'proj-1796403633287',
+        title: 'Luminara – Hair Care Product Mockup',
+        category: 'Brand Identity',
+        visualType: 'design-board',
+        imageUrl: './assets/site/proj-luminara-bag.webp',
+        imageFit: 'contain',
+        metric: 'Custom Brand Work',
+        client: 'Client Brand',
+        summary:
+          'High-impact visual design and campaign work tailored for growth.',
+        strategy:
+          'Clean visual hierarchy and persuasive messaging built for mobile.',
+        outcome:
+          'Delivered scroll-stopping assets ready for ads and social feeds.',
+        tags: ['Design', 'Portfolio'],
       },
     ],
   },
@@ -307,34 +291,45 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
     videos: [
       {
         id: 'ugc-reel-1',
-        title: 'Luminara Heist AI Video Ad',
-        format: 'AI Video Ad',
-        category: 'Video & Ads',
+        title: 'Luminara Hair Grow Shampoo Ad',
+        format: '3D Product Video',
+        category: 'AI Video & Ads',
         client: 'Luminara Hair Care',
-        metric: 'Viral Hook Creative',
+        metric: 'AI 3D Product Showcase',
         caption:
-          'Attention-grabbing heist-style brand video ad designed to stop the scroll in the first two seconds.',
-        duration: '0:11',
-        posterKey: 'skincare',
-        posterUrl: './videos/posters/ugc-reel-1.jpg',
-        videoUrl: './videos/ugc-reel-1-1795905076140.mp4',
-      },
-      {
-        id: 'ugc-reel-2',
-        title: 'Luminara 3D Shampoo Mascot Video',
-        format: 'AI 3D Video',
-        category: 'Video & Ads',
-        client: 'Luminara Hair Care',
-        metric: '3D Product Animation',
-        caption:
-          'Playful 3D talking product mascot showcase crafted for high-retention Reels and TikTok campaigns.',
+          '3D animated shampoo commercial with playful storytelling crafted to grab attention on social feeds.',
         duration: '0:10',
-        posterKey: 'tech',
-        posterUrl: './videos/posters/ugc-reel-2.jpg',
+        posterUrl: './videos/posters/ugc-reel-1-poster.jpg',
         videoUrl: './videos/ugc-reel-2-1795905085733.mp4',
       },
       {
+        id: 'ugc-reel-2',
+        title: 'Luminara Brand Commercial',
+        format: 'AI Brand Ad',
+        category: 'AI Video & Ads',
+        client: 'Luminara',
+        metric: 'Viral Hook Creative',
+        caption:
+          'High-retention cinematic brand commercial designed to stop scrolling and drive curiosity.',
+        duration: '0:11',
+        posterUrl: './videos/posters/ugc-reel-2-poster.jpg',
+        videoUrl: './videos/ugc-reel-1-1795905076140.mp4',
+      },
+      {
         id: 'ugc-reel-3',
+        title: 'NK Collection Perfume Ad',
+        format: 'AI UGC Video',
+        category: 'Luxury Product Video',
+        client: 'NK Collection',
+        metric: 'Product Showcase Reel',
+        caption:
+          'Warm luxury fragrance showcase featuring realistic presenter storytelling for e-commerce ads.',
+        duration: '0:10',
+        posterUrl: './videos/posters/ugc-reel-3-poster.jpg',
+        videoUrl: './videos/ugc-reel-1796337484731-1796337498841.mp4',
+      },
+      {
+        id: 'ugc-reel-4',
         title: 'Travel Campaign Motion UI Video',
         format: 'Web UI & Motion',
         category: 'Motion & Web',
@@ -343,7 +338,7 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
         caption:
           'Smooth 60fps interactive travel landing page and destination showcase motion video.',
         duration: '0:19',
-        posterUrl: './videos/posters/ugc-reel-4-web-ui.jpg',
+        posterUrl: './videos/posters/web-ui-campaign-poster.jpg',
         videoUrl: './videos/ugc-reel-4-web-ui.mp4',
       },
     ],

@@ -510,8 +510,6 @@ function mergeSiteConfig(raw: unknown): SiteConfig {
     '1795987601513',
     '1796335501215',
     '1796335572043',
-    '1796337484731',
-    '1796337498841',
   ];
 
   const isDeadVideoUrl = (url: string) =>
@@ -587,7 +585,7 @@ function mergeSiteConfig(raw: unknown): SiteConfig {
   return {
     ...DEFAULT_SITE_CONFIG,
     ...parsed,
-    schemaVersion: 4,
+    schemaVersion: 5,
     brand: { ...DEFAULT_SITE_CONFIG.brand, ...parsed.brand },
     theme: { ...DEFAULT_SITE_CONFIG.theme, ...parsed.theme },
     hero: {
@@ -683,6 +681,7 @@ function mergeSiteConfig(raw: unknown): SiteConfig {
 
 export default function App() {
   const hasSavedLocalConfigRef = useRef(false);
+  const localSchemaVersionRef = useRef(0);
   const allowServerSyncRef = useRef(false);
   const skipNextLocalPersistRef = useRef(true);
 
@@ -691,7 +690,9 @@ export default function App() {
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved) {
         hasSavedLocalConfigRef.current = true;
-        return mergeSiteConfig(JSON.parse(saved));
+        const parsedSaved = JSON.parse(saved) as { schemaVersion?: unknown };
+        localSchemaVersionRef.current = Number(parsedSaved?.schemaVersion ?? 1);
+        return mergeSiteConfig(parsedSaved);
       }
 
       // Carry over uploaded photos/videos from v1 while refreshing text to easy English
@@ -813,8 +814,15 @@ export default function App() {
         if (!active) return;
 
         if (hasRemote && loadedConfig) {
+          const remoteRawVersion = Number(
+            (loadedConfig as { schemaVersion?: unknown })?.schemaVersion ?? 1
+          );
           const remoteHydrated = mergeSiteConfig(loadedConfig);
-          if (!hasSavedLocalConfigRef.current) {
+          const shouldUpgradeFromRemote =
+            !hasSavedLocalConfigRef.current ||
+            localSchemaVersionRef.current < remoteRawVersion;
+
+          if (shouldUpgradeFromRemote) {
             skipNextLocalPersistRef.current = true;
             setConfig(remoteHydrated);
             window.setTimeout(() => {
@@ -833,8 +841,6 @@ export default function App() {
                 '1795987601513',
                 '1796335501215',
                 '1796335572043',
-                '1796337484731',
-                '1796337498841',
               ];
               const isDeadUrl = (u?: string) =>
                 !u || deadSubstrings.some((sub) => u.includes(sub));
@@ -994,7 +1000,22 @@ export default function App() {
   }, []);
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [ownerUnlocked, setOwnerUnlocked] = useState<boolean>(true);
+  const [ownerUnlocked, setOwnerUnlocked] = useState<boolean>(() => {
+    try {
+      const url = new URL(window.location.href);
+      const explicitUnlock =
+        url.searchParams.get('owner') === OWNER_ACCESS_CODE ||
+        url.hash === `#owner-${OWNER_ACCESS_CODE}`;
+      if (explicitUnlock) {
+        sessionStorage.setItem(OWNER_SESSION_KEY, '1');
+        return true;
+      }
+      sessionStorage.removeItem(OWNER_SESSION_KEY);
+    } catch {
+      // Ignore storage errors
+    }
+    return false;
+  });
   const [ownerPromptOpen, setOwnerPromptOpen] = useState(false);
   const [ownerCodeInput, setOwnerCodeInput] = useState('');
   const [ownerCodeError, setOwnerCodeError] = useState('');

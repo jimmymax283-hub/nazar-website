@@ -23,13 +23,6 @@ import {
 import { getLocalVideoObjectUrl } from '../utils/videoStorage';
 import { PortfolioSceneGraphic, ServiceIconGraphic } from './VisualGraphics';
 import { NJEmblem } from './NJEmblem';
-import skincarePoster from '../assets/images/ugc_skincare_reel_1795904466076.jpg';
-import techPoster from '../assets/images/ugc_tech_unboxing_1795904466502.jpg';
-
-const MODAL_POSTER_MAP: Record<'skincare' | 'tech', string> = {
-  skincare: skincarePoster,
-  tech: techPoster,
-};
 
 function normalizeModalMediaUrl(url?: string): string {
   if (!url) return '';
@@ -43,9 +36,6 @@ function normalizeModalMediaUrl(url?: string): string {
 function resolveModalPoster(video: RecentWorkVideo): string | undefined {
   if (video.posterUrl && video.posterUrl.trim()) {
     return normalizeModalMediaUrl(video.posterUrl);
-  }
-  if (video.posterKey && MODAL_POSTER_MAP[video.posterKey]) {
-    return MODAL_POSTER_MAP[video.posterKey];
   }
   return undefined;
 }
@@ -336,6 +326,7 @@ const ModalVideoPlayer: React.FC<{ video: RecentWorkVideo }> = ({ video }) => {
   const resolvedSrc = useModalResolvedVideoSrc(embedUrl ? '' : rawUrl);
   const posterSrc = resolveModalPoster(video);
   const [isBuffering, setIsBuffering] = useState(false);
+  const [videoFailed, setVideoFailed] = useState(false);
 
   return (
     <div className="relative w-full h-full">
@@ -353,7 +344,7 @@ const ModalVideoPlayer: React.FC<{ video: RecentWorkVideo }> = ({ video }) => {
           allowFullScreen
           className="w-full h-full border-0"
         />
-      ) : resolvedSrc ? (
+      ) : resolvedSrc && !videoFailed ? (
         <video
           src={resolvedSrc}
           poster={posterSrc}
@@ -365,7 +356,10 @@ const ModalVideoPlayer: React.FC<{ video: RecentWorkVideo }> = ({ video }) => {
           onCanPlay={() => setIsBuffering(false)}
           onWaiting={() => setIsBuffering(true)}
           onPlaying={() => setIsBuffering(false)}
-          onError={() => setIsBuffering(false)}
+          onError={() => {
+            setIsBuffering(false);
+            setVideoFailed(true);
+          }}
           className="w-full h-full object-contain bg-black"
         />
       ) : posterSrc ? (
@@ -373,7 +367,7 @@ const ModalVideoPlayer: React.FC<{ video: RecentWorkVideo }> = ({ video }) => {
           src={posterSrc}
           alt={video.title}
           referrerPolicy="no-referrer"
-          className="w-full h-full object-cover"
+          className="w-full h-full object-contain bg-black"
         />
       ) : (
         <div className="w-full h-full flex flex-col items-center justify-center gap-2 bg-gradient-to-br from-[#190c42] via-[#0b0722] to-[#060312] text-slate-300">
