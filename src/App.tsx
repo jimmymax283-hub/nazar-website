@@ -174,8 +174,14 @@ const SiteEditorDrawer = lazyWithRetry(
   NullFallbackComponent
 );
 
-const STORAGE_KEY = 'nj_agency_site_config_v2';
-const LEGACY_STORAGE_KEY = 'nj_agency_site_config_v1';
+const STORAGE_KEY = 'nj_agency_site_config_v6';
+const STALE_STORAGE_KEYS = [
+  'nj_agency_site_config_v1',
+  'nj_agency_site_config_v2',
+  'nj_agency_site_config_v3',
+  'nj_agency_site_config_v4',
+  'nj_agency_site_config_v5',
+];
 const OWNER_SESSION_KEY = 'nj_owner_unlocked_v1';
 const OWNER_ACCESS_CODE = 'nj2026';
 
@@ -585,7 +591,7 @@ function mergeSiteConfig(raw: unknown): SiteConfig {
   return {
     ...DEFAULT_SITE_CONFIG,
     ...parsed,
-    schemaVersion: 5,
+    schemaVersion: 6,
     brand: { ...DEFAULT_SITE_CONFIG.brand, ...parsed.brand },
     theme: { ...DEFAULT_SITE_CONFIG.theme, ...parsed.theme },
     hero: {
@@ -687,55 +693,15 @@ export default function App() {
 
   const [config, setConfig] = useState<SiteConfig>(() => {
     try {
+      for (const oldKey of STALE_STORAGE_KEYS) {
+        localStorage.removeItem(oldKey);
+      }
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved) {
         hasSavedLocalConfigRef.current = true;
         const parsedSaved = JSON.parse(saved) as { schemaVersion?: unknown };
         localSchemaVersionRef.current = Number(parsedSaved?.schemaVersion ?? 1);
         return mergeSiteConfig(parsedSaved);
-      }
-
-      // Carry over uploaded photos/videos from v1 while refreshing text to easy English
-      const legacyRaw = localStorage.getItem(LEGACY_STORAGE_KEY);
-      if (legacyRaw) {
-        const legacy = mergeSiteConfig(JSON.parse(legacyRaw));
-        return {
-          ...DEFAULT_SITE_CONFIG,
-          portrait: {
-            ...DEFAULT_SITE_CONFIG.portrait,
-            imageDataUrl: legacy.portrait.imageDataUrl || DEFAULT_SITE_CONFIG.portrait.imageDataUrl,
-            imageFit: legacy.portrait.imageFit || DEFAULT_SITE_CONFIG.portrait.imageFit,
-          },
-          services: {
-            ...DEFAULT_SITE_CONFIG.services,
-            items: DEFAULT_SITE_CONFIG.services.items.map((defItem) => {
-              const prev = legacy.services.items.find((i) => i.id === defItem.id);
-              return prev?.imageUrl
-                ? { ...defItem, imageUrl: prev.imageUrl, imageFit: prev.imageFit || defItem.imageFit }
-                : defItem;
-            }),
-          },
-          portfolio: {
-            ...DEFAULT_SITE_CONFIG.portfolio,
-            projects: DEFAULT_SITE_CONFIG.portfolio.projects.map((defProj) => {
-              const prev = legacy.portfolio.projects.find((p) => p.id === defProj.id);
-              return prev?.imageUrl
-                ? { ...defProj, imageUrl: prev.imageUrl, imageFit: prev.imageFit || defProj.imageFit }
-                : defProj;
-            }),
-          },
-          recentWork: {
-            ...DEFAULT_SITE_CONFIG.recentWork,
-            videos: DEFAULT_SITE_CONFIG.recentWork.videos.map((defVid, idx) => {
-              const prev =
-                legacy.recentWork.videos.find((v) => v.id === defVid.id) ||
-                legacy.recentWork.videos[idx];
-              return prev?.videoUrl
-                ? { ...defVid, videoUrl: prev.videoUrl, duration: prev.duration || defVid.duration }
-                : defVid;
-            }),
-          },
-        };
       }
     } catch {
       // Fallback to default
@@ -762,6 +728,7 @@ export default function App() {
       try {
         let loadedConfig: unknown = null;
         let hasRemote = false;
+        let remoteSource: 'api' | 'static' | null = null;
         const staticHost = isStaticHostingOrigin();
 
         if (!staticHost) {
@@ -769,6 +736,7 @@ export default function App() {
             const controller = new AbortController();
             const timer = window.setTimeout(() => controller.abort(), 3500);
             const res = await fetch('./api/site-config', {
+              cache: 'no-store',
               signal: controller.signal,
             });
             window.clearTimeout(timer);
@@ -781,6 +749,7 @@ export default function App() {
               if (data.exists && data.config) {
                 loadedConfig = data.config;
                 hasRemote = true;
+                remoteSource = 'api';
               }
             }
           } catch {
@@ -793,8 +762,8 @@ export default function App() {
           try {
             const controller = new AbortController();
             const timer = window.setTimeout(() => controller.abort(), 6000);
-            const staticRes = await fetch('./site-config.json', {
-              cache: 'no-cache',
+            const staticRes = await fetch(`./site-config.json?v=${Date.now()}`, {
+              cache: 'no-store',
               signal: controller.signal,
             });
             window.clearTimeout(timer);
@@ -804,6 +773,7 @@ export default function App() {
               if (staticData && staticData.brand && staticData.services) {
                 loadedConfig = staticData;
                 hasRemote = true;
+                remoteSource = 'static';
               }
             }
           } catch {
@@ -819,6 +789,7 @@ export default function App() {
           );
           const remoteHydrated = mergeSiteConfig(loadedConfig);
           const shouldUpgradeFromRemote =
+            remoteSource === 'api' ||
             !hasSavedLocalConfigRef.current ||
             localSchemaVersionRef.current < remoteRawVersion;
 
@@ -832,7 +803,7 @@ export default function App() {
               } catch {
                 // Ignore quota errors
               }
-            }, 250);
+            }, 200);
           } else {
             // Hydrate missing uploaded media URLs and posters if local cache lacked them
             setConfig((prev) => {
@@ -965,7 +936,7 @@ export default function App() {
     if (allowServerSyncRef.current) {
       serverTimer = window.setTimeout(() => {
         void persistConfigToServer(config);
-      }, 600);
+      }, 150);
     }
 
     return () => {

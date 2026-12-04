@@ -1,7 +1,7 @@
 import { SiteConfig } from '../types/siteConfig';
 
 export const DEFAULT_SITE_CONFIG: SiteConfig = {
-  schemaVersion: 5,
+  schemaVersion: 6,
   brand: {
     monogram: 'NJ',
     name: 'Nazar Jalalzai',

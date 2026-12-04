@@ -135,6 +135,10 @@ const TheaterVideoModal: React.FC<{
   const [isBuffering, setIsBuffering] = useState(false);
   const [videoFailed, setVideoFailed] = useState(false);
 
+  useEffect(() => {
+    setVideoFailed(false);
+  }, [resolvedSrc]);
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85"
@@ -1109,6 +1113,14 @@ const PortfolioVideoCard: React.FC<{
   const resolvedSrc = useResolvedVideoSrc(embedUrl ? '' : rawUrl);
   const posterSrc = resolveVideoPoster(video);
 
+  useEffect(() => {
+    setImgFailed(false);
+  }, [posterSrc]);
+
+  useEffect(() => {
+    setVideoFailed(false);
+  }, [resolvedSrc]);
+
   const toggleInlinePlay = (e: React.MouseEvent) => {
     e.stopPropagation();
     const el = videoElRef.current;
@@ -1391,6 +1403,10 @@ const PortfolioProjectCard: React.FC<{
 }) => {
   const [imgFailed, setImgFailed] = useState(false);
 
+  useEffect(() => {
+    setImgFailed(false);
+  }, [project.imageUrl]);
+
   return (
     <Motion3DCard
       delay={Math.min(index * 0.04, 0.16)}
@@ -1405,7 +1421,7 @@ const PortfolioProjectCard: React.FC<{
             <img
               src={project.imageUrl}
               alt={project.title}
-              loading="lazy"
+              loading={index < 4 ? 'eager' : 'lazy'}
               decoding="async"
               referrerPolicy="no-referrer"
               onError={() => setImgFailed(true)}

@@ -330,6 +330,7 @@ async function startServer() {
   });
 
   app.get('/api/site-config', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
     try {
       const targetFile = fs.existsSync(SITE_CONFIG_FILE)
         ? SITE_CONFIG_FILE
