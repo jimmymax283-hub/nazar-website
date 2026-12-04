@@ -123,10 +123,7 @@ const HeroParallaxStage: React.FC<{
   return (
     <motion.div
       ref={stageRef}
-      initial={{ opacity: 0, y: 20 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: 'some' }}
-      transition={{ duration: 0.55, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
+      initial={false}
       style={{ y: stageY, scale: stageScale }}
       className={className}
     >
@@ -181,9 +178,6 @@ const STORAGE_KEY = 'nj_agency_site_config_v2';
 const LEGACY_STORAGE_KEY = 'nj_agency_site_config_v1';
 const OWNER_SESSION_KEY = 'nj_owner_unlocked_v1';
 const OWNER_ACCESS_CODE = 'nj2026';
-
-const SECTION_EASE: [number, number, number, number] = [0.16, 1, 0.3, 1];
-const SECTION_VIEWPORT = { once: true, amount: 'some' } as const;
 
 const BackgroundVideoStage: React.FC = () => {
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -536,13 +530,16 @@ function mergeSiteConfig(raw: unknown): SiteConfig {
       })
     : basePortfolioProjects;
 
+  const needsV5Sync = (parsed.schemaVersion ?? 1) < 5;
+
   const STALE_REEL1_URLS = new Set([
     './videos/ugc-reel-1-1795991839643.mp4',
     './videos/ugc-reel-1-1795987601513.mp4',
+    './videos/ugc-reel-1-1795905076140.mp4',
   ]);
   const DEFAULT_REEL1_URL =
     DEFAULT_SITE_CONFIG.recentWork.videos[0]?.videoUrl ||
-    './videos/ugc-reel-1-1795905076140.mp4';
+    './videos/ugc-reel-1-1796335501215.mp4';
 
   const safeRecentVideos = (
     Array.isArray(parsed.recentWork?.videos) &&
@@ -557,8 +554,30 @@ function mergeSiteConfig(raw: unknown): SiteConfig {
       (!normalizedUrl || STALE_REEL1_URLS.has(normalizedUrl))
         ? DEFAULT_REEL1_URL
         : normalizedUrl;
+    const rawPoster =
+      typeof v?.posterUrl === 'string' ? v.posterUrl.trim() : '';
+    const normalizedPoster = rawPoster
+      ? normalizeStaticMediaUrl(rawPoster)
+      : undefined;
+    const defVideo = DEFAULT_SITE_CONFIG.recentWork.videos.find(
+      (dv) => dv.id === v?.id
+    );
+    const resolvedPosterUrl =
+      normalizedPoster ||
+      (needsV5Sync || !v?.posterKey ? defVideo?.posterUrl : undefined);
     return {
       ...v,
+      title:
+        needsV5Sync &&
+        defVideo &&
+        (!v?.title ||
+          v.title.trim() === 'hair shampoo showcase' ||
+          v.title === 'Tech Unboxing Video' ||
+          v.title === 'Video Project 3')
+          ? defVideo.title
+          : v.title,
+      posterKey: normalizedPoster || resolvedPosterUrl ? undefined : v.posterKey,
+      posterUrl: resolvedPosterUrl,
       videoUrl: healedUrl,
     };
   });
@@ -580,7 +599,7 @@ function mergeSiteConfig(raw: unknown): SiteConfig {
   return {
     ...DEFAULT_SITE_CONFIG,
     ...parsed,
-    schemaVersion: 4,
+    schemaVersion: 5,
     brand: { ...DEFAULT_SITE_CONFIG.brand, ...parsed.brand },
     theme: { ...DEFAULT_SITE_CONFIG.theme, ...parsed.theme },
     hero: {
@@ -806,8 +825,33 @@ export default function App() {
         if (!active) return;
 
         if (hasRemote && loadedConfig) {
+          const rawRemoteSchema =
+            typeof (loadedConfig as { schemaVersion?: unknown }).schemaVersion ===
+            'number'
+              ? ((loadedConfig as { schemaVersion: number }).schemaVersion)
+              : 1;
+          let rawLocalSchema = 1;
+          try {
+            const rawLocalStr = localStorage.getItem(STORAGE_KEY);
+            if (rawLocalStr) {
+              const rawLocalParsed = JSON.parse(rawLocalStr) as {
+                schemaVersion?: unknown;
+              };
+              if (typeof rawLocalParsed?.schemaVersion === 'number') {
+                rawLocalSchema = rawLocalParsed.schemaVersion;
+              }
+            }
+          } catch {
+            // Ignore local parse errors
+          }
+
           const remoteHydrated = mergeSiteConfig(loadedConfig);
-          if (!hasSavedLocalConfigRef.current) {
+          const shouldForceRemoteHydration =
+            !hasSavedLocalConfigRef.current ||
+            rawRemoteSchema > rawLocalSchema ||
+            (staticHost && !ownerUnlocked);
+
+          if (shouldForceRemoteHydration) {
             skipNextLocalPersistRef.current = true;
             setConfig(remoteHydrated);
             window.setTimeout(() => {
@@ -825,9 +869,11 @@ export default function App() {
                 const remoteVideo =
                   remoteHydrated.recentWork.videos.find((rv) => rv.id === v.id) ||
                   remoteHydrated.recentWork.videos[idx];
+                const hasBrokenLocalVideo =
+                  !v.videoUrl || v.videoUrl.startsWith('idb://');
                 if (
                   remoteVideo?.videoUrl &&
-                  (!v.videoUrl ||
+                  (hasBrokenLocalVideo ||
                     (v.id === 'ugc-reel-1' &&
                       v.videoUrl !== remoteVideo.videoUrl &&
                       (v.videoUrl.includes('1795991839643') ||
@@ -835,8 +881,23 @@ export default function App() {
                 ) {
                   return remoteVideo;
                 }
+                if (remoteVideo?.posterUrl && !v.posterUrl) {
+                  return {
+                    ...v,
+                    posterUrl: remoteVideo.posterUrl,
+                    posterKey: undefined,
+                  };
+                }
                 return v;
               });
+              const missingRemoteVideos = remoteHydrated.recentWork.videos.filter(
+                (rv) => !mergedVideos.some((mv) => mv.id === rv.id)
+              );
+              const finalMergedVideos =
+                missingRemoteVideos.length > 0
+                  ? [...mergedVideos, ...missingRemoteVideos]
+                  : mergedVideos;
+
               const mergedServices = prev.services.items.map((item) => {
                 const remoteItem = remoteHydrated.services.items.find(
                   (ri) => ri.id === item.id
@@ -879,9 +940,13 @@ export default function App() {
 
               const portraitChanged =
                 mergedPortrait.imageDataUrl !== prev.portrait.imageDataUrl;
-              const videosChanged = mergedVideos.some(
-                (v, i) => v.videoUrl !== prev.recentWork.videos[i]?.videoUrl
-              );
+              const videosChanged =
+                finalMergedVideos.length !== prev.recentWork.videos.length ||
+                finalMergedVideos.some(
+                  (v, i) =>
+                    v.videoUrl !== prev.recentWork.videos[i]?.videoUrl ||
+                    v.posterUrl !== prev.recentWork.videos[i]?.posterUrl
+                );
               const servicesChanged = mergedServices.some(
                 (s, i) => s.imageUrl !== prev.services.items[i]?.imageUrl
               );
@@ -902,7 +967,7 @@ export default function App() {
                 portrait: mergedPortrait,
                 services: { ...prev.services, items: mergedServices },
                 portfolio: { ...prev.portfolio, projects: mergedProjects },
-                recentWork: { ...prev.recentWork, videos: mergedVideos },
+                recentWork: { ...prev.recentWork, videos: finalMergedVideos },
               };
             });
           }
@@ -1254,13 +1319,7 @@ export default function App() {
             <div className="relative z-10 max-w-7xl 2xl:max-w-[1520px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-12">
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-8 2xl:gap-14 items-center">
                 {/* Left Copy Column */}
-                <motion.div
-                  initial={{ opacity: 0, y: 18 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={SECTION_VIEWPORT}
-                  transition={{ duration: 0.5, ease: SECTION_EASE }}
-                  className="lg:col-span-6 space-y-6"
-                >
+                <div className="lg:col-span-6 space-y-6">
                   <div className="flex flex-wrap items-center gap-3">
                     <InlineEditableText
                       value={config.hero.kicker}
@@ -1362,7 +1421,7 @@ export default function App() {
                       <span>{config.hero.secondaryCtaText}</span>
                     </button>
                   </div>
-                </motion.div>
+                </div>
 
                 {/* Right 3D Rotating NJ Logo Sphere Focal Anchor */}
                 <HeroParallaxStage className="lg:col-span-6 relative">
@@ -1421,13 +1480,9 @@ export default function App() {
 
       case 'services':
         return (
-          <motion.section
+          <section
             key="services"
             id="services"
-            initial={{ opacity: 0, y: 24 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={SECTION_VIEWPORT}
-            transition={{ duration: 0.55, ease: SECTION_EASE }}
             className="section-theme-purple-blue py-16 lg:py-20"
           >
             <div className="max-w-7xl 2xl:max-w-[1520px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-12">
@@ -1735,18 +1790,14 @@ export default function App() {
                 ))}
               </div>
             </div>
-          </motion.section>
+          </section>
         );
 
       case 'about':
         return (
-          <motion.section
+          <section
             key="about"
             id="about"
-            initial={{ opacity: 0, y: 24 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={SECTION_VIEWPORT}
-            transition={{ duration: 0.55, ease: SECTION_EASE }}
             className="section-theme-indigo py-16 lg:py-24"
           >
             <div className="max-w-7xl 2xl:max-w-[1520px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-12">
@@ -1918,7 +1969,7 @@ export default function App() {
                 </div>
               </div>
             </div>
-          </motion.section>
+          </section>
         );
 
       case 'portfolio':
@@ -1943,13 +1994,9 @@ export default function App() {
 
       case 'testimonials-contact':
         return (
-          <motion.section
+          <section
             key="testimonials-contact"
             id="testimonials"
-            initial={{ opacity: 0, y: 24 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={SECTION_VIEWPORT}
-            transition={{ duration: 0.55, ease: SECTION_EASE }}
             className="section-theme-electric py-16 lg:py-24"
           >
             <div className="max-w-7xl 2xl:max-w-[1520px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-12">
@@ -2215,7 +2262,7 @@ export default function App() {
                 </div>
               </div>
             </div>
-          </motion.section>
+          </section>
         );
 
       case 'location-map':
@@ -2402,13 +2449,7 @@ export default function App() {
         </main>
 
         {/* FOOTER */}
-        <motion.footer
-          initial={{ opacity: 0, y: 18 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={SECTION_VIEWPORT}
-          transition={{ duration: 0.5, ease: SECTION_EASE }}
-          className="relative z-10 border-t border-indigo-400/20 bg-[#050212]/90"
-        >
+        <footer className="relative z-10 border-t border-indigo-400/20 bg-[#050212]/90">
           <div className="max-w-7xl 2xl:max-w-[1520px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-12 py-8">
             <div className="flex flex-col md:flex-row items-center justify-between gap-6">
               {/* Brand Lockup */}
@@ -2573,7 +2614,7 @@ export default function App() {
               </div>
             </div>
           </div>
-        </motion.footer>
+        </footer>
 
         {/* CUSTOM NEON CURSOR AURA */}
         <NeonCursorEffect

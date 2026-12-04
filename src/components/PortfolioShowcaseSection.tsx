@@ -1,5 +1,4 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { motion } from 'motion/react';
 import {
   ArrowRight,
   Check,
@@ -39,9 +38,6 @@ import { PortfolioSceneGraphic } from './VisualGraphics';
 import skincarePoster from '../assets/images/ugc_skincare_reel_1795904466076.jpg';
 import techPoster from '../assets/images/ugc_tech_unboxing_1795904466502.jpg';
 
-const SECTION_EASE: [number, number, number, number] = [0.16, 1, 0.3, 1];
-const SECTION_VIEWPORT = { once: true, amount: 'some' } as const;
-
 const POSTER_MAP: Record<'skincare' | 'tech', string> = {
   skincare: skincarePoster,
   tech: techPoster,
@@ -77,21 +73,18 @@ function getEmbedUrl(url: string): string | null {
   return null;
 }
 
-function withFirstFrameHint(url: string): string {
-  if (
-    !url ||
-    url.startsWith('blob:') ||
-    url.startsWith('data:') ||
-    url.includes('#')
-  ) {
-    return url;
+function normalizeStaticUrl(url?: string): string {
+  if (typeof url !== 'string') return '';
+  const trimmed = url.trim();
+  if (trimmed.startsWith('/videos/') || trimmed.startsWith('/assets/')) {
+    return `.${trimmed}`;
   }
-  return `${url}#t=0.05`;
+  return trimmed;
 }
 
 function resolveVideoPoster(video: RecentWorkVideo): string | undefined {
   if (video.posterUrl && video.posterUrl.trim()) {
-    return video.posterUrl.trim();
+    return normalizeStaticUrl(video.posterUrl);
   }
   if (video.posterKey && POSTER_MAP[video.posterKey]) {
     return POSTER_MAP[video.posterKey];
@@ -100,7 +93,7 @@ function resolveVideoPoster(video: RecentWorkVideo): string | undefined {
 }
 
 function useResolvedVideoSrc(videoUrl: string) {
-  const trimmed = videoUrl.trim();
+  const trimmed = normalizeStaticUrl(videoUrl);
   const [resolvedUrl, setResolvedUrl] = useState<string>(() =>
     trimmed.startsWith('idb://') ? '' : trimmed
   );
@@ -1110,27 +1103,38 @@ const PortfolioVideoCard: React.FC<{
   onDelete,
 }) => {
   const videoElRef = useRef<HTMLVideoElement | null>(null);
+  const [hasStartedPlayback, setHasStartedPlayback] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
-  const [isMuted, setIsMuted] = useState(true);
+  const [isBuffering, setIsBuffering] = useState(false);
+  const [isMuted, setIsMuted] = useState(false);
   const [imgFailed, setImgFailed] = useState(false);
+  const [videoFailed, setVideoFailed] = useState(false);
 
   const rawUrl = video.videoUrl.trim();
   const embedUrl = rawUrl ? getEmbedUrl(rawUrl) : null;
   const resolvedSrc = useResolvedVideoSrc(embedUrl ? '' : rawUrl);
-  const previewSrc = resolvedSrc ? withFirstFrameHint(resolvedSrc) : '';
   const posterSrc = resolveVideoPoster(video);
 
   const toggleInlinePlay = (e: React.MouseEvent) => {
     e.stopPropagation();
-    if (!resolvedSrc || embedUrl) {
+    if (!resolvedSrc || embedUrl || videoFailed) {
       onExpand();
+      return;
+    }
+    if (!hasStartedPlayback) {
+      setIsBuffering(true);
+      setHasStartedPlayback(true);
       return;
     }
     const el = videoElRef.current;
     if (!el) return;
     if (el.paused) {
       el.muted = isMuted;
-      void el.play().catch(() => {});
+      void el.play().catch(() => {
+        el.muted = true;
+        setIsMuted(true);
+        void el.play().catch(() => {});
+      });
     } else {
       el.pause();
     }
@@ -1154,23 +1158,49 @@ const PortfolioVideoCard: React.FC<{
       {/* Top Media Frame */}
       <div
         onClick={isEditing ? undefined : onExpand}
-        className={`relative h-64 w-full bg-[#060312] overflow-hidden ${
+        className={`relative h-64 w-full bg-[#060312] overflow-hidden flex items-center justify-center ${
           isEditing ? '' : 'cursor-pointer'
         }`}
       >
-        {previewSrc ? (
+        {/* Ambient blurred backdrop so vertical & landscape reels both fill luxuriously */}
+        {posterSrc && !imgFailed && (
+          <img
+            src={posterSrc}
+            alt=""
+            aria-hidden="true"
+            referrerPolicy="no-referrer"
+            className="pointer-events-none absolute inset-0 w-full h-full object-cover opacity-30 blur-xl scale-110"
+          />
+        )}
+
+        {hasStartedPlayback && resolvedSrc && !embedUrl && !videoFailed ? (
           <video
             ref={videoElRef}
-            src={previewSrc}
+            src={resolvedSrc}
             poster={posterSrc}
+            autoPlay
             muted={isMuted}
             loop
             playsInline
-            preload="metadata"
-            onPlay={() => setIsPlaying(true)}
+            preload="auto"
+            onLoadedData={() => setIsBuffering(false)}
+            onCanPlay={() => setIsBuffering(false)}
+            onWaiting={() => setIsBuffering(true)}
+            onPlay={() => {
+              setIsPlaying(true);
+              setIsBuffering(false);
+            }}
+            onPlaying={() => {
+              setIsPlaying(true);
+              setIsBuffering(false);
+            }}
             onPause={() => setIsPlaying(false)}
             onEnded={() => setIsPlaying(false)}
-            className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.02]"
+            onError={() => {
+              setIsBuffering(false);
+              setVideoFailed(true);
+            }}
+            className="relative z-[1] w-full h-full object-contain"
           />
         ) : posterSrc && !imgFailed ? (
           <img
@@ -1180,10 +1210,18 @@ const PortfolioVideoCard: React.FC<{
             decoding="async"
             referrerPolicy="no-referrer"
             onError={() => setImgFailed(true)}
-            className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+            className="relative z-[1] w-full h-full object-contain transition-transform duration-500 group-hover:scale-[1.03]"
+          />
+        ) : resolvedSrc && !embedUrl && !videoFailed ? (
+          <video
+            src={resolvedSrc}
+            muted
+            playsInline
+            preload="metadata"
+            className="relative z-[1] w-full h-full object-contain"
           />
         ) : (
-          <div className="w-full h-full flex flex-col items-center justify-center gap-2.5 bg-gradient-to-br from-[#190c42] via-[#0c0724] to-[#060312] text-slate-300">
+          <div className="relative z-[1] w-full h-full flex flex-col items-center justify-center gap-2.5 bg-gradient-to-br from-[#190c42] via-[#0c0724] to-[#060312] text-slate-300">
             <Film className="w-10 h-10 text-violet-400" />
             <span className="text-xs font-medium text-slate-300">
               {embedUrl ? 'External Video Ready' : 'Video Showcase'}
@@ -1191,11 +1229,17 @@ const PortfolioVideoCard: React.FC<{
           </div>
         )}
 
+        {isBuffering && (
+          <div className="pointer-events-none absolute inset-0 z-[2] flex items-center justify-center bg-black/30">
+            <Loader2 className="w-7 h-7 text-violet-300 animate-spin" />
+          </div>
+        )}
+
         {/* Measured Bottom Scrim */}
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#08051a]/90 via-black/15 to-transparent" />
+        <div className="pointer-events-none absolute inset-0 z-[3] bg-gradient-to-t from-[#08051a]/90 via-black/15 to-transparent" />
 
         {/* Video Controls Overlay */}
-        <div className="absolute inset-x-3 bottom-3 flex items-center justify-between gap-2">
+        <div className="absolute inset-x-3 bottom-3 z-[4] flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <button
               type="button"
@@ -1211,7 +1255,7 @@ const PortfolioVideoCard: React.FC<{
               <span>{isPlaying ? 'Pause' : 'Play'}</span>
             </button>
 
-            {previewSrc && (
+            {hasStartedPlayback && resolvedSrc && !embedUrl && (
               <button
                 type="button"
                 onClick={toggleMute}
@@ -1658,13 +1702,9 @@ export const PortfolioShowcaseSection: React.FC<
   };
 
   return (
-    <motion.section
+    <section
       key="portfolio"
       id="portfolio"
-      initial={{ opacity: 0, y: 24 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={SECTION_VIEWPORT}
-      transition={{ duration: 0.55, ease: SECTION_EASE }}
       className="section-theme-galaxy py-16 lg:py-24"
     >
       <input
@@ -2076,6 +2116,6 @@ export const PortfolioShowcaseSection: React.FC<
           }
         />
       )}
-    </motion.section>
+    </section>
   );
 };

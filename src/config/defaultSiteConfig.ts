@@ -1,7 +1,7 @@
 import { SiteConfig } from '../types/siteConfig';
 
 export const DEFAULT_SITE_CONFIG: SiteConfig = {
-  schemaVersion: 4,
+  schemaVersion: 5,
   brand: {
     monogram: 'NJ',
     name: 'Nazar Jalalzai',
@@ -305,23 +305,42 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
     videos: [
       {
         id: 'ugc-reel-1',
-        title: 'Skincare Product Video',
-        format: 'AI UGC Video',
+        title: 'Luminara Hair Grow Shampoo Ad',
+        format: '3D Product Video',
+        category: 'AI Video & Ads',
+        client: 'Luminara Hair Care',
+        metric: 'AI 3D Product Showcase',
         caption:
-          'Clear product demo video with smooth pacing, bright studio look, and easy-to-read captions.',
-        duration: '0:11',
-        posterKey: 'skincare',
-        videoUrl: './videos/ugc-reel-1-1795905076140.mp4',
+          '3D animated shampoo commercial with playful storytelling crafted to grab attention on social feeds.',
+        duration: '0:10',
+        posterUrl: './videos/posters/ugc-reel-1-poster.jpg',
+        videoUrl: './videos/ugc-reel-1-1796335501215.mp4',
       },
       {
         id: 'ugc-reel-2',
-        title: 'Tech Unboxing Video',
-        format: 'AI UGC Video',
+        title: 'Luminara Brand Commercial',
+        format: 'AI Brand Ad',
+        category: 'AI Video & Ads',
+        client: 'Luminara',
+        metric: 'Viral Hook Creative',
         caption:
-          'Fast-paced unboxing video with clear voiceover and smooth cuts made to bring sales.',
+          'High-retention cinematic brand commercial designed to stop scrolling and drive curiosity.',
+        duration: '0:11',
+        posterUrl: './videos/posters/ugc-reel-2-poster.jpg',
+        videoUrl: './videos/ugc-reel-2-1796335572043.mp4',
+      },
+      {
+        id: 'ugc-reel-1796337484731',
+        title: 'NJ Collection Perfume Ad',
+        format: 'AI UGC Video',
+        category: 'Luxury Product Video',
+        client: 'NJ Collection',
+        metric: 'Product Showcase Reel',
+        caption:
+          'Warm luxury fragrance showcase featuring realistic presenter storytelling for e-commerce ads.',
         duration: '0:10',
-        posterKey: 'tech',
-        videoUrl: './videos/ugc-reel-2-1795905085733.mp4',
+        posterUrl: './videos/posters/ugc-reel-3-poster.jpg',
+        videoUrl: './videos/ugc-reel-1796337484731-1796337498841.mp4',
       },
     ],
   },

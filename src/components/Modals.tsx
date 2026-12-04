@@ -31,9 +31,18 @@ const MODAL_POSTER_MAP: Record<'skincare' | 'tech', string> = {
   tech: techPoster,
 };
 
+function normalizeModalMediaUrl(url?: string): string {
+  if (typeof url !== 'string') return '';
+  const trimmed = url.trim();
+  if (trimmed.startsWith('/videos/') || trimmed.startsWith('/assets/')) {
+    return `.${trimmed}`;
+  }
+  return trimmed;
+}
+
 function resolveModalPoster(video: RecentWorkVideo): string | undefined {
   if (video.posterUrl && video.posterUrl.trim()) {
-    return video.posterUrl.trim();
+    return normalizeModalMediaUrl(video.posterUrl);
   }
   if (video.posterKey && MODAL_POSTER_MAP[video.posterKey]) {
     return MODAL_POSTER_MAP[video.posterKey];
@@ -62,7 +71,7 @@ function getModalEmbedUrl(url: string): string | null {
 }
 
 function useModalResolvedVideoSrc(videoUrl: string) {
-  const trimmed = videoUrl.trim();
+  const trimmed = normalizeModalMediaUrl(videoUrl);
   const [resolvedUrl, setResolvedUrl] = useState<string>(() =>
     trimmed.startsWith('idb://') ? '' : trimmed
   );
@@ -377,31 +386,30 @@ const ModalVideoPlayer: React.FC<{ video: RecentWorkVideo }> = ({ video }) => {
 };
 
 const ModalVideoCardThumb: React.FC<{ video: RecentWorkVideo }> = ({ video }) => {
-  const rawUrl = video.videoUrl.trim();
-  const embedUrl = rawUrl ? getModalEmbedUrl(rawUrl) : null;
-  const resolvedSrc = useModalResolvedVideoSrc(embedUrl ? '' : rawUrl);
   const posterSrc = resolveModalPoster(video);
 
   return (
-    <div className="relative w-full h-44 bg-[#070416]">
-      {resolvedSrc && !embedUrl ? (
-        <video
-          src={resolvedSrc.includes('#') ? resolvedSrc : `${resolvedSrc}#t=0.05`}
-          poster={posterSrc}
-          muted
-          playsInline
-          preload="metadata"
-          className="w-full h-44 object-cover bg-[#070416]"
-        />
-      ) : posterSrc ? (
-        <img
-          src={posterSrc}
-          alt={video.title}
-          referrerPolicy="no-referrer"
-          className="w-full h-44 object-cover"
-        />
+    <div className="relative w-full h-48 bg-[#070416] overflow-hidden flex items-center justify-center">
+      {posterSrc ? (
+        <>
+          <img
+            src={posterSrc}
+            alt=""
+            aria-hidden="true"
+            referrerPolicy="no-referrer"
+            className="absolute inset-0 w-full h-full object-cover opacity-30 blur-xl scale-110 pointer-events-none"
+          />
+          <img
+            src={posterSrc}
+            alt={video.title}
+            loading="lazy"
+            decoding="async"
+            referrerPolicy="no-referrer"
+            className="relative z-[1] w-full h-full object-contain"
+          />
+        </>
       ) : (
-        <div className="w-full h-44 flex items-center justify-center bg-gradient-to-br from-[#190c42] via-[#0c0724] to-[#060312]">
+        <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-[#190c42] via-[#0c0724] to-[#060312]">
           <Film className="w-9 h-9 text-violet-400" />
         </div>
       )}
