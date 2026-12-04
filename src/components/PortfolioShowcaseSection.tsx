@@ -2066,6 +2066,9 @@ export const PortfolioShowcaseSection: React.FC<
           initialProject={editingProjectModal.project}
           isNew={editingProjectModal.isNew}
           onSave={(savedProject) => {
+            if (filter === 'videos') {
+              setFilter('all');
+            }
             onChange((prev) => {
               const exists = prev.portfolio.projects.some(
                 (p) => p.id === savedProject.id
@@ -2093,6 +2096,9 @@ export const PortfolioShowcaseSection: React.FC<
           focusVideoId={videoEditorModal.focusVideoId}
           autoAppendSlot={videoEditorModal.autoAppendSlot}
           onSave={(nextRecentWork) => {
+            if (filter === 'images') {
+              setFilter('all');
+            }
             onChange((prev) => ({
               ...prev,
               recentWork: nextRecentWork,

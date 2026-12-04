@@ -1951,7 +1951,7 @@ export default function App() {
             key="portfolio"
             config={config}
             editMode={editMode}
-            canEdit={ownerUnlocked}
+            canEdit={true}
             onChange={updateConfig}
             onOpenProjectModal={(projectId) =>
               setPortfolioModalState({ open: true, projectId })
