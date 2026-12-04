@@ -70,7 +70,7 @@ export async function uploadUgcVideoFile(
       const chunk = file.slice(start, end);
 
       const res = await fetch(
-        `/api/upload-video-chunk?uploadId=${encodeURIComponent(uploadId)}&slot=${encodeURIComponent(slotId)}&ext=${encodeURIComponent(ext)}&chunkIndex=${chunkIndex}&totalChunks=${totalChunks}`,
+        `./api/upload-video-chunk?uploadId=${encodeURIComponent(uploadId)}&slot=${encodeURIComponent(slotId)}&ext=${encodeURIComponent(ext)}&chunkIndex=${chunkIndex}&totalChunks=${totalChunks}`,
         {
           method: 'POST',
           headers: {

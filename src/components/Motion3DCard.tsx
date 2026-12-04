@@ -14,8 +14,6 @@ interface Motion3DCardProps {
   delay?: number;
 }
 
-const CARD_EASE: [number, number, number, number] = [0.16, 1, 0.3, 1];
-
 export const Motion3DCard: React.FC<Motion3DCardProps> = ({
   children,
   onClick,

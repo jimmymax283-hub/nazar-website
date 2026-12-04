@@ -27,6 +27,7 @@ import { DEFAULT_SITE_CONFIG } from './config/defaultSiteConfig';
 import {
   EditorSectionKey,
   PageSectionId,
+  RecentWorkVideo,
   SectionLayoutItem,
   ServiceItem,
   SiteConfig,
@@ -123,7 +124,6 @@ const HeroParallaxStage: React.FC<{
   return (
     <motion.div
       ref={stageRef}
-      initial={false}
       style={{ y: stageY, scale: stageScale }}
       className={className}
     >
@@ -193,46 +193,28 @@ const BackgroundVideoStage: React.FC = () => {
       return;
     }
 
-    // Enforce native muted & inline attributes before autoplay evaluation (critical for iOS/Safari/mobile)
-    video.defaultMuted = true;
-    video.muted = true;
-    video.playsInline = true;
-    video.setAttribute('muted', '');
-    video.setAttribute('playsinline', '');
-    video.setAttribute('webkit-playsinline', '');
-
-    let disposed = false;
-
-    const removeGestureListeners = () => {
-      window.removeEventListener('pointerdown', onFirstGesture);
-      window.removeEventListener('touchstart', onFirstGesture);
-      window.removeEventListener('keydown', onFirstGesture);
-      window.removeEventListener('scroll', onFirstGesture);
-    };
-
     const attemptPlay = () => {
-      if (disposed || document.hidden) return;
+      if (document.hidden) return;
+      video.defaultMuted = true;
       video.muted = true;
-      if (!video.paused) {
-        removeGestureListeners();
-        return;
-      }
+      video.setAttribute('playsinline', '');
+      video.setAttribute('webkit-playsinline', '');
       const p = video.play();
-      if (p && typeof p.then === 'function') {
-        p.then(() => {
-          removeGestureListeners();
-        }).catch(() => {
-          // Will retry on loadedmetadata/canplay or first user gesture
-        });
+      if (p && typeof p.catch === 'function') {
+        p.catch(() => {});
       }
     };
 
-    function onFirstGesture() {
-      attemptPlay();
-    }
+    attemptPlay();
 
-    const onCanPlay = () => attemptPlay();
-    const onPlaying = () => removeGestureListeners();
+    const onCanPlay = () => {
+      if (video.paused) attemptPlay();
+    };
+
+    const onUserGesture = () => {
+      if (video.paused) attemptPlay();
+    };
+
     const onVisibilityChange = () => {
       if (document.hidden) {
         video.pause();
@@ -241,24 +223,17 @@ const BackgroundVideoStage: React.FC = () => {
       }
     };
 
-    attemptPlay();
-
-    video.addEventListener('loadedmetadata', onCanPlay);
+    video.addEventListener('loadeddata', onCanPlay);
     video.addEventListener('canplay', onCanPlay);
-    video.addEventListener('playing', onPlaying);
+    window.addEventListener('pointerdown', onUserGesture, { once: true, passive: true });
+    window.addEventListener('touchstart', onUserGesture, { once: true, passive: true });
     document.addEventListener('visibilitychange', onVisibilityChange);
-    window.addEventListener('pointerdown', onFirstGesture, { passive: true });
-    window.addEventListener('touchstart', onFirstGesture, { passive: true });
-    window.addEventListener('keydown', onFirstGesture, { passive: true });
-    window.addEventListener('scroll', onFirstGesture, { passive: true });
-
     return () => {
-      disposed = true;
-      video.removeEventListener('loadedmetadata', onCanPlay);
+      video.removeEventListener('loadeddata', onCanPlay);
       video.removeEventListener('canplay', onCanPlay);
-      video.removeEventListener('playing', onPlaying);
+      window.removeEventListener('pointerdown', onUserGesture);
+      window.removeEventListener('touchstart', onUserGesture);
       document.removeEventListener('visibilitychange', onVisibilityChange);
-      removeGestureListeners();
       video.pause();
     };
   }, []);
@@ -266,49 +241,49 @@ const BackgroundVideoStage: React.FC = () => {
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[#020513]"
+      className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[#020513] flex items-center justify-center"
     >
-      {/* Instant first-paint poster underneath while video buffers */}
-      <img
-        src="./assets/aistudio/bg_jellyfish_poster.jpg"
-        alt=""
-        decoding="async"
-        fetchPriority="high"
-        className="absolute inset-0 w-full h-full object-cover object-[50%_40%] select-none opacity-95"
+      {/* Ambient deep-sea glow flanking desktop sides so 9:16 video integrates edge-to-edge */}
+      <div
+        className="hidden md:block absolute inset-0 opacity-75"
+        style={{
+          background:
+            'radial-gradient(ellipse 46% 78% at 50% 48%, rgba(37, 99, 235, 0.22) 0%, rgba(109, 40, 217, 0.12) 44%, rgba(2, 5, 19, 0) 76%)',
+        }}
       />
 
-      {!videoFailed && (
+      {videoFailed ? (
+        <img
+          src="./assets/aistudio/bg_jellyfish_poster.jpg"
+          alt=""
+          decoding="async"
+          fetchPriority="high"
+          className="w-full h-full object-cover object-[50%_40%] md:object-contain md:[mask-image:radial-gradient(ellipse_74%_98%_at_50%_50%,black_58%,transparent_100%)] select-none opacity-85"
+        />
+      ) : (
         <video
           ref={videoRef}
+          src="./assets/aistudio/lv_0_20261204034808_5a8fa412.mp4"
+          poster="./assets/aistudio/bg_jellyfish_poster.jpg"
           autoPlay
           muted
           loop
           playsInline
           preload="auto"
-          poster="./assets/aistudio/bg_jellyfish_poster.jpg"
           disablePictureInPicture
           disableRemotePlayback
-          onError={() => {
-            if (videoRef.current?.error) {
-              setVideoFailed(true);
-            }
-          }}
+          onError={() => setVideoFailed(true)}
           style={{ transform: 'translate3d(0, 0, 0)' }}
-          className="absolute inset-0 w-full h-full object-cover object-[50%_40%] select-none opacity-95"
-        >
-          <source
-            src="./assets/aistudio/lv_0_20261204034808_5a8fa412.mp4"
-            type="video/mp4"
-          />
-        </video>
+          className="w-full h-full object-cover object-[50%_40%] md:object-contain md:[mask-image:radial-gradient(ellipse_74%_98%_at_50%_50%,black_58%,transparent_100%)] select-none opacity-90"
+        />
       )}
 
-      {/* Subtle atmospheric contrast vignette so glowing jellyfish stays vivid and readable */}
+      {/* Measured contrast scrim so all foreground cards & typography remain crystal clear */}
       <div
         className="absolute inset-0"
         style={{
           background:
-            'radial-gradient(ellipse 80% 80% at 50% 45%, rgba(2, 5, 19, 0.06) 0%, rgba(2, 5, 19, 0.28) 68%, rgba(2, 5, 19, 0.56) 100%), linear-gradient(180deg, rgba(2, 5, 19, 0.26) 0%, rgba(2, 5, 19, 0.08) 46%, rgba(2, 5, 19, 0.42) 100%)',
+            'radial-gradient(ellipse 72% 76% at 50% 46%, rgba(2, 5, 19, 0.18) 0%, rgba(2, 5, 19, 0.56) 66%, rgba(2, 5, 19, 0.88) 100%), linear-gradient(180deg, rgba(2, 5, 19, 0.42) 0%, rgba(2, 5, 19, 0.22) 48%, rgba(2, 5, 19, 0.72) 100%)',
         }}
       />
     </div>
@@ -530,67 +505,80 @@ function mergeSiteConfig(raw: unknown): SiteConfig {
       })
     : basePortfolioProjects;
 
-  const needsV5Sync = (parsed.schemaVersion ?? 1) < 5;
+  const DEAD_VIDEO_URL_SUBSTRINGS = [
+    '1795991839643',
+    '1795987601513',
+    '1796335501215',
+    '1796335572043',
+    '1796337484731',
+    '1796337498841',
+  ];
 
-  const STALE_REEL1_URLS = new Set([
-    './videos/ugc-reel-1-1795991839643.mp4',
-    './videos/ugc-reel-1-1795987601513.mp4',
-    './videos/ugc-reel-1-1795905076140.mp4',
-  ]);
-  const DEFAULT_REEL1_URL =
-    DEFAULT_SITE_CONFIG.recentWork.videos[0]?.videoUrl ||
-    './videos/ugc-reel-1-1796335501215.mp4';
+  const isDeadVideoUrl = (url: string) =>
+    !url || DEAD_VIDEO_URL_SUBSTRINGS.some((fragment) => url.includes(fragment));
 
-  const safeRecentVideos = (
+  const safeRecentVideos: RecentWorkVideo[] = (
     Array.isArray(parsed.recentWork?.videos) &&
     parsed.recentWork.videos.length > 0
       ? parsed.recentWork.videos.filter((v) => Boolean(v && typeof v === 'object'))
       : DEFAULT_SITE_CONFIG.recentWork.videos
-  ).map((v) => {
+  ).map((v, idx): RecentWorkVideo => {
     const rawUrl = typeof v?.videoUrl === 'string' ? v.videoUrl.trim() : '';
     const normalizedUrl = normalizeStaticMediaUrl(rawUrl);
+    const defaultMatch =
+      DEFAULT_SITE_CONFIG.recentWork.videos.find((dv) => dv.id === v?.id) ||
+      (v?.id === 'ugc-reel-1796337484731'
+        ? DEFAULT_SITE_CONFIG.recentWork.videos[2]
+        : DEFAULT_SITE_CONFIG.recentWork.videos[idx]);
+
     const healedUrl =
-      v?.id === 'ugc-reel-1' &&
-      (!normalizedUrl || STALE_REEL1_URLS.has(normalizedUrl))
-        ? DEFAULT_REEL1_URL
+      defaultMatch && isDeadVideoUrl(normalizedUrl)
+        ? defaultMatch.videoUrl
         : normalizedUrl;
-    const rawPoster =
-      typeof v?.posterUrl === 'string' ? v.posterUrl.trim() : '';
-    const normalizedPoster = rawPoster
-      ? normalizeStaticMediaUrl(rawPoster)
-      : undefined;
-    const defVideo = DEFAULT_SITE_CONFIG.recentWork.videos.find(
-      (dv) => dv.id === v?.id
-    );
-    const resolvedPosterUrl =
-      normalizedPoster ||
-      (needsV5Sync || !v?.posterKey ? defVideo?.posterUrl : undefined);
+
+    const rawPoster = typeof v?.posterUrl === 'string' ? normalizeStaticMediaUrl(v.posterUrl) : '';
+    const healedPoster = rawPoster || defaultMatch?.posterUrl;
+
+    const healedTitle =
+      v?.id === 'ugc-reel-1' && v.title === 'hair shampoo showcase '
+        ? defaultMatch?.title || v.title
+        : v?.id === 'ugc-reel-1796337484731' && v.title === 'Video Project 3'
+          ? defaultMatch?.title || v.title
+          : v.title;
+
     return {
+      ...defaultMatch,
       ...v,
-      title:
-        needsV5Sync &&
-        defVideo &&
-        (!v?.title ||
-          v.title.trim() === 'hair shampoo showcase' ||
-          v.title === 'Tech Unboxing Video' ||
-          v.title === 'Video Project 3')
-          ? defVideo.title
-          : v.title,
-      posterKey: normalizedPoster || resolvedPosterUrl ? undefined : v.posterKey,
-      posterUrl: resolvedPosterUrl,
+      id: v?.id === 'ugc-reel-1796337484731' ? defaultMatch?.id || v.id : v.id,
+      title: healedTitle,
       videoUrl: healedUrl,
+      posterUrl: healedPoster,
     };
   });
+
+  // Ensure any default videos missing from saved config are included
+  for (const defVid of DEFAULT_SITE_CONFIG.recentWork.videos) {
+    if (!safeRecentVideos.some((sv) => sv.id === defVid.id || sv.videoUrl === defVid.videoUrl)) {
+      safeRecentVideos.push(defVid);
+    }
+  }
 
   const normalizedServices = mergedServicesItems.map((item) => ({
     ...item,
     imageUrl: item.imageUrl ? normalizeStaticMediaUrl(item.imageUrl) : item.imageUrl,
   }));
 
-  const normalizedProjects = mergedPortfolioProjects.map((proj) => ({
-    ...proj,
-    imageUrl: proj.imageUrl ? normalizeStaticMediaUrl(proj.imageUrl) : proj.imageUrl,
-  }));
+  const normalizedProjects = mergedPortfolioProjects.map((proj) => {
+    const defMatch = DEFAULT_SITE_CONFIG.portfolio.projects.find((d) => d.id === proj.id);
+    const resolvedImg = proj.imageUrl
+      ? normalizeStaticMediaUrl(proj.imageUrl)
+      : defMatch?.imageUrl;
+    return {
+      ...proj,
+      imageUrl: resolvedImg,
+      imageFit: proj.imageFit ?? defMatch?.imageFit,
+    };
+  });
 
   const normalizedPortraitUrl = normalizeStaticMediaUrl(
     parsed.portrait?.imageDataUrl ?? DEFAULT_SITE_CONFIG.portrait.imageDataUrl
@@ -599,7 +587,7 @@ function mergeSiteConfig(raw: unknown): SiteConfig {
   return {
     ...DEFAULT_SITE_CONFIG,
     ...parsed,
-    schemaVersion: 5,
+    schemaVersion: 4,
     brand: { ...DEFAULT_SITE_CONFIG.brand, ...parsed.brand },
     theme: { ...DEFAULT_SITE_CONFIG.theme, ...parsed.theme },
     hero: {
@@ -825,33 +813,8 @@ export default function App() {
         if (!active) return;
 
         if (hasRemote && loadedConfig) {
-          const rawRemoteSchema =
-            typeof (loadedConfig as { schemaVersion?: unknown }).schemaVersion ===
-            'number'
-              ? ((loadedConfig as { schemaVersion: number }).schemaVersion)
-              : 1;
-          let rawLocalSchema = 1;
-          try {
-            const rawLocalStr = localStorage.getItem(STORAGE_KEY);
-            if (rawLocalStr) {
-              const rawLocalParsed = JSON.parse(rawLocalStr) as {
-                schemaVersion?: unknown;
-              };
-              if (typeof rawLocalParsed?.schemaVersion === 'number') {
-                rawLocalSchema = rawLocalParsed.schemaVersion;
-              }
-            }
-          } catch {
-            // Ignore local parse errors
-          }
-
           const remoteHydrated = mergeSiteConfig(loadedConfig);
-          const shouldForceRemoteHydration =
-            !hasSavedLocalConfigRef.current ||
-            rawRemoteSchema > rawLocalSchema ||
-            (staticHost && !ownerUnlocked);
-
-          if (shouldForceRemoteHydration) {
+          if (!hasSavedLocalConfigRef.current) {
             skipNextLocalPersistRef.current = true;
             setConfig(remoteHydrated);
             window.setTimeout(() => {
@@ -863,41 +826,35 @@ export default function App() {
               }
             }, 250);
           } else {
-            // Hydrate uploaded media URLs and newly added default slots if local cache lacked them
+            // Hydrate missing uploaded media URLs and posters if local cache lacked them
             setConfig((prev) => {
+              const deadSubstrings = [
+                '1795991839643',
+                '1795987601513',
+                '1796335501215',
+                '1796335572043',
+                '1796337484731',
+                '1796337498841',
+              ];
+              const isDeadUrl = (u?: string) =>
+                !u || deadSubstrings.some((sub) => u.includes(sub));
+
               const mergedVideos = prev.recentWork.videos.map((v, idx) => {
                 const remoteVideo =
                   remoteHydrated.recentWork.videos.find((rv) => rv.id === v.id) ||
                   remoteHydrated.recentWork.videos[idx];
-                const hasBrokenLocalVideo =
-                  !v.videoUrl || v.videoUrl.startsWith('idb://');
-                if (
-                  remoteVideo?.videoUrl &&
-                  (hasBrokenLocalVideo ||
-                    (v.id === 'ugc-reel-1' &&
-                      v.videoUrl !== remoteVideo.videoUrl &&
-                      (v.videoUrl.includes('1795991839643') ||
-                        v.videoUrl.includes('1795987601513'))))
-                ) {
-                  return remoteVideo;
-                }
-                if (remoteVideo?.posterUrl && !v.posterUrl) {
+                if (!remoteVideo) return v;
+                const needsUrl = isDeadUrl(v.videoUrl) && Boolean(remoteVideo.videoUrl);
+                const needsPoster = !v.posterUrl && Boolean(remoteVideo.posterUrl);
+                if (needsUrl || needsPoster) {
                   return {
                     ...v,
-                    posterUrl: remoteVideo.posterUrl,
-                    posterKey: undefined,
+                    videoUrl: needsUrl ? remoteVideo.videoUrl : v.videoUrl,
+                    posterUrl: v.posterUrl || remoteVideo.posterUrl,
                   };
                 }
                 return v;
               });
-              const missingRemoteVideos = remoteHydrated.recentWork.videos.filter(
-                (rv) => !mergedVideos.some((mv) => mv.id === rv.id)
-              );
-              const finalMergedVideos =
-                missingRemoteVideos.length > 0
-                  ? [...mergedVideos, ...missingRemoteVideos]
-                  : mergedVideos;
-
               const mergedServices = prev.services.items.map((item) => {
                 const remoteItem = remoteHydrated.services.items.find(
                   (ri) => ri.id === item.id
@@ -940,13 +897,11 @@ export default function App() {
 
               const portraitChanged =
                 mergedPortrait.imageDataUrl !== prev.portrait.imageDataUrl;
-              const videosChanged =
-                finalMergedVideos.length !== prev.recentWork.videos.length ||
-                finalMergedVideos.some(
-                  (v, i) =>
-                    v.videoUrl !== prev.recentWork.videos[i]?.videoUrl ||
-                    v.posterUrl !== prev.recentWork.videos[i]?.posterUrl
-                );
+              const videosChanged = mergedVideos.some(
+                (v, i) =>
+                  v.videoUrl !== prev.recentWork.videos[i]?.videoUrl ||
+                  v.posterUrl !== prev.recentWork.videos[i]?.posterUrl
+              );
               const servicesChanged = mergedServices.some(
                 (s, i) => s.imageUrl !== prev.services.items[i]?.imageUrl
               );
@@ -967,12 +922,12 @@ export default function App() {
                 portrait: mergedPortrait,
                 services: { ...prev.services, items: mergedServices },
                 portfolio: { ...prev.portfolio, projects: mergedProjects },
-                recentWork: { ...prev.recentWork, videos: finalMergedVideos },
+                recentWork: { ...prev.recentWork, videos: mergedVideos },
               };
             });
           }
         } else if (hasSavedLocalConfigRef.current && ownerUnlocked) {
-          // Promote pre-existing local edits to server persistence only for owner
+          // Promote pre-existing local edits to server persistence
           await persistConfigToServer(config);
         }
       } catch {
@@ -1039,28 +994,7 @@ export default function App() {
   }, []);
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [ownerUnlocked, setOwnerUnlocked] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return false;
-    try {
-      const searchParams = new URLSearchParams(window.location.search);
-      const ownerParam = searchParams.get('owner');
-      const lockParam = searchParams.get('lock');
-      if (lockParam === '1') {
-        sessionStorage.removeItem(OWNER_SESSION_KEY);
-        return false;
-      }
-      if (
-        ownerParam === OWNER_ACCESS_CODE ||
-        window.location.hash === `#owner-${OWNER_ACCESS_CODE}`
-      ) {
-        sessionStorage.setItem(OWNER_SESSION_KEY, '1');
-        return true;
-      }
-      return sessionStorage.getItem(OWNER_SESSION_KEY) === '1';
-    } catch {
-      return false;
-    }
-  });
+  const [ownerUnlocked, setOwnerUnlocked] = useState<boolean>(true);
   const [ownerPromptOpen, setOwnerPromptOpen] = useState(false);
   const [ownerCodeInput, setOwnerCodeInput] = useState('');
   const [ownerCodeError, setOwnerCodeError] = useState('');
@@ -1155,6 +1089,24 @@ export default function App() {
   ) => {
     allowServerSyncRef.current = true;
     setConfig(updater);
+  };
+
+  const handleDownloadSiteConfig = () => {
+    try {
+      const blob = new Blob([JSON.stringify(config, null, 2)], {
+        type: 'application/json',
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'site-config.json';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    } catch {
+      // Ignore download errors
+    }
   };
 
   // Interactive modals
@@ -1986,6 +1938,7 @@ export default function App() {
             onRequestInquiry={(subject) =>
               setContactModalState({ open: true, subject })
             }
+            onDownloadConfigBackup={handleDownloadSiteConfig}
           />
         );
 
@@ -2449,7 +2402,9 @@ export default function App() {
         </main>
 
         {/* FOOTER */}
-        <footer className="relative z-10 border-t border-indigo-400/20 bg-[#050212]/90">
+        <footer
+          className="relative z-10 border-t border-indigo-400/20 bg-[#050212]/90"
+        >
           <div className="max-w-7xl 2xl:max-w-[1520px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-12 py-8">
             <div className="flex flex-col md:flex-row items-center justify-between gap-6">
               {/* Brand Lockup */}

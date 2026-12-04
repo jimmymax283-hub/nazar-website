@@ -4,6 +4,7 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
+  Download,
   Film,
   Image as ImageIcon,
   Link2,
@@ -49,6 +50,15 @@ type UnifiedPortfolioItem =
   | { kind: 'project'; index: number; project: PortfolioProject }
   | { kind: 'video'; index: number; video: RecentWorkVideo };
 
+function normalizeStaticUrl(url?: string): string {
+  if (!url) return '';
+  const trimmed = url.trim();
+  if (trimmed.startsWith('/videos/') || trimmed.startsWith('/assets/')) {
+    return `.${trimmed}`;
+  }
+  return trimmed;
+}
+
 function getEmbedUrl(url: string): string | null {
   const trimmed = url.trim();
   if (!trimmed) return null;
@@ -71,15 +81,6 @@ function getEmbedUrl(url: string): string | null {
   }
 
   return null;
-}
-
-function normalizeStaticUrl(url?: string): string {
-  if (typeof url !== 'string') return '';
-  const trimmed = url.trim();
-  if (trimmed.startsWith('/videos/') || trimmed.startsWith('/assets/')) {
-    return `.${trimmed}`;
-  }
-  return trimmed;
 }
 
 function resolveVideoPoster(video: RecentWorkVideo): string | undefined {
@@ -1103,38 +1104,39 @@ const PortfolioVideoCard: React.FC<{
   onDelete,
 }) => {
   const videoElRef = useRef<HTMLVideoElement | null>(null);
-  const [hasStartedPlayback, setHasStartedPlayback] = useState(false);
+  const [hasActivatedVideo, setHasActivatedVideo] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
-  const [isBuffering, setIsBuffering] = useState(false);
-  const [isMuted, setIsMuted] = useState(false);
+  const [isMuted, setIsMuted] = useState(true);
   const [imgFailed, setImgFailed] = useState(false);
-  const [videoFailed, setVideoFailed] = useState(false);
 
-  const rawUrl = video.videoUrl.trim();
+  const rawUrl = normalizeStaticUrl(video.videoUrl);
   const embedUrl = rawUrl ? getEmbedUrl(rawUrl) : null;
   const resolvedSrc = useResolvedVideoSrc(embedUrl ? '' : rawUrl);
   const posterSrc = resolveVideoPoster(video);
 
   const toggleInlinePlay = (e: React.MouseEvent) => {
     e.stopPropagation();
-    if (!resolvedSrc || embedUrl || videoFailed) {
+    if (!resolvedSrc || embedUrl) {
       onExpand();
       return;
     }
-    if (!hasStartedPlayback) {
-      setIsBuffering(true);
-      setHasStartedPlayback(true);
+    if (!hasActivatedVideo) {
+      setHasActivatedVideo(true);
+      setIsPlaying(true);
+      window.setTimeout(() => {
+        const el = videoElRef.current;
+        if (el) {
+          el.muted = isMuted;
+          void el.play().catch(() => {});
+        }
+      }, 30);
       return;
     }
     const el = videoElRef.current;
     if (!el) return;
     if (el.paused) {
       el.muted = isMuted;
-      void el.play().catch(() => {
-        el.muted = true;
-        setIsMuted(true);
-        void el.play().catch(() => {});
-      });
+      void el.play().catch(() => {});
     } else {
       el.pause();
     }
@@ -1162,66 +1164,44 @@ const PortfolioVideoCard: React.FC<{
           isEditing ? '' : 'cursor-pointer'
         }`}
       >
-        {/* Ambient blurred backdrop so vertical & landscape reels both fill luxuriously */}
-        {posterSrc && !imgFailed && (
-          <img
-            src={posterSrc}
-            alt=""
-            aria-hidden="true"
-            referrerPolicy="no-referrer"
-            className="pointer-events-none absolute inset-0 w-full h-full object-cover opacity-30 blur-xl scale-110"
-          />
-        )}
-
-        {hasStartedPlayback && resolvedSrc && !embedUrl && !videoFailed ? (
+        {resolvedSrc && (hasActivatedVideo || !posterSrc || imgFailed) ? (
           <video
             ref={videoElRef}
             src={resolvedSrc}
             poster={posterSrc}
-            autoPlay
+            autoPlay={hasActivatedVideo}
             muted={isMuted}
             loop
             playsInline
-            preload="auto"
-            onLoadedData={() => setIsBuffering(false)}
-            onCanPlay={() => setIsBuffering(false)}
-            onWaiting={() => setIsBuffering(true)}
-            onPlay={() => {
-              setIsPlaying(true);
-              setIsBuffering(false);
-            }}
-            onPlaying={() => {
-              setIsPlaying(true);
-              setIsBuffering(false);
-            }}
+            preload={hasActivatedVideo ? 'auto' : 'metadata'}
+            onPlay={() => setIsPlaying(true)}
             onPause={() => setIsPlaying(false)}
             onEnded={() => setIsPlaying(false)}
-            onError={() => {
-              setIsBuffering(false);
-              setVideoFailed(true);
-            }}
-            className="relative z-[1] w-full h-full object-contain"
+            className="w-full h-full object-contain bg-black"
           />
         ) : posterSrc && !imgFailed ? (
-          <img
-            src={posterSrc}
-            alt={video.title}
-            loading="lazy"
-            decoding="async"
-            referrerPolicy="no-referrer"
-            onError={() => setImgFailed(true)}
-            className="relative z-[1] w-full h-full object-contain transition-transform duration-500 group-hover:scale-[1.03]"
-          />
-        ) : resolvedSrc && !embedUrl && !videoFailed ? (
-          <video
-            src={resolvedSrc}
-            muted
-            playsInline
-            preload="metadata"
-            className="relative z-[1] w-full h-full object-contain"
-          />
+          <>
+            <img
+              src={posterSrc}
+              alt=""
+              aria-hidden="true"
+              loading="lazy"
+              decoding="async"
+              referrerPolicy="no-referrer"
+              className="absolute inset-0 w-full h-full object-cover opacity-30 blur-xl scale-110 pointer-events-none"
+            />
+            <img
+              src={posterSrc}
+              alt={video.title}
+              loading="lazy"
+              decoding="async"
+              referrerPolicy="no-referrer"
+              onError={() => setImgFailed(true)}
+              className="relative z-10 w-full h-full object-contain transition-transform duration-500 group-hover:scale-[1.02]"
+            />
+          </>
         ) : (
-          <div className="relative z-[1] w-full h-full flex flex-col items-center justify-center gap-2.5 bg-gradient-to-br from-[#190c42] via-[#0c0724] to-[#060312] text-slate-300">
+          <div className="w-full h-full flex flex-col items-center justify-center gap-2.5 bg-gradient-to-br from-[#190c42] via-[#0c0724] to-[#060312] text-slate-300">
             <Film className="w-10 h-10 text-violet-400" />
             <span className="text-xs font-medium text-slate-300">
               {embedUrl ? 'External Video Ready' : 'Video Showcase'}
@@ -1229,17 +1209,11 @@ const PortfolioVideoCard: React.FC<{
           </div>
         )}
 
-        {isBuffering && (
-          <div className="pointer-events-none absolute inset-0 z-[2] flex items-center justify-center bg-black/30">
-            <Loader2 className="w-7 h-7 text-violet-300 animate-spin" />
-          </div>
-        )}
-
         {/* Measured Bottom Scrim */}
-        <div className="pointer-events-none absolute inset-0 z-[3] bg-gradient-to-t from-[#08051a]/90 via-black/15 to-transparent" />
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#08051a]/90 via-black/15 to-transparent" />
 
         {/* Video Controls Overlay */}
-        <div className="absolute inset-x-3 bottom-3 z-[4] flex items-center justify-between gap-2">
+        <div className="absolute inset-x-3 bottom-3 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <button
               type="button"
@@ -1255,7 +1229,7 @@ const PortfolioVideoCard: React.FC<{
               <span>{isPlaying ? 'Pause' : 'Play'}</span>
             </button>
 
-            {hasStartedPlayback && resolvedSrc && !embedUrl && (
+            {resolvedSrc && !embedUrl && (
               <button
                 type="button"
                 onClick={toggleMute}
@@ -1583,6 +1557,7 @@ interface PortfolioShowcaseSectionProps {
   onChange: React.Dispatch<React.SetStateAction<SiteConfig>>;
   onOpenProjectModal: (projectId: string | null) => void;
   onRequestInquiry: (subject: string) => void;
+  onDownloadConfigBackup?: () => void;
 }
 
 export const PortfolioShowcaseSection: React.FC<
@@ -1590,10 +1565,11 @@ export const PortfolioShowcaseSection: React.FC<
 > = ({
   config,
   editMode,
-  canEdit = false,
+  canEdit = true,
   onChange,
   onOpenProjectModal,
   onRequestInquiry,
+  onDownloadConfigBackup,
 }) => {
   const [filter, setFilter] = useState<PortfolioFilter>('all');
   const [localEditMode, setLocalEditMode] = useState(false);
@@ -1862,6 +1838,17 @@ export const PortfolioShowcaseSection: React.FC<
                     </>
                   )}
                 </button>
+                {onDownloadConfigBackup && (
+                  <button
+                    type="button"
+                    onClick={onDownloadConfigBackup}
+                    title="Save site-config.json for GitHub Hosting"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white/[0.06] hover:bg-white/[0.14] border border-white/15 text-xs font-semibold text-slate-200 hover:text-white transition-colors"
+                  >
+                    <Download className="w-3.5 h-3.5 text-blue-300" />
+                    <span>Save JSON</span>
+                  </button>
+                )}
               </div>
             )}
           </div>

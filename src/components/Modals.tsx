@@ -32,7 +32,7 @@ const MODAL_POSTER_MAP: Record<'skincare' | 'tech', string> = {
 };
 
 function normalizeModalMediaUrl(url?: string): string {
-  if (typeof url !== 'string') return '';
+  if (!url) return '';
   const trimmed = url.trim();
   if (trimmed.startsWith('/videos/') || trimmed.startsWith('/assets/')) {
     return `.${trimmed}`;
@@ -386,10 +386,13 @@ const ModalVideoPlayer: React.FC<{ video: RecentWorkVideo }> = ({ video }) => {
 };
 
 const ModalVideoCardThumb: React.FC<{ video: RecentWorkVideo }> = ({ video }) => {
+  const rawUrl = normalizeModalMediaUrl(video.videoUrl);
+  const embedUrl = rawUrl ? getModalEmbedUrl(rawUrl) : null;
+  const resolvedSrc = useModalResolvedVideoSrc(embedUrl ? '' : rawUrl);
   const posterSrc = resolveModalPoster(video);
 
   return (
-    <div className="relative w-full h-48 bg-[#070416] overflow-hidden flex items-center justify-center">
+    <div className="relative w-full h-44 bg-[#070416] overflow-hidden">
       {posterSrc ? (
         <>
           <img
@@ -402,14 +405,20 @@ const ModalVideoCardThumb: React.FC<{ video: RecentWorkVideo }> = ({ video }) =>
           <img
             src={posterSrc}
             alt={video.title}
-            loading="lazy"
-            decoding="async"
             referrerPolicy="no-referrer"
-            className="relative z-[1] w-full h-full object-contain"
+            className="relative z-10 w-full h-44 object-contain"
           />
         </>
+      ) : resolvedSrc && !embedUrl ? (
+        <video
+          src={resolvedSrc}
+          muted
+          playsInline
+          preload="metadata"
+          className="w-full h-44 object-cover bg-[#070416]"
+        />
       ) : (
-        <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-[#190c42] via-[#0c0724] to-[#060312]">
+        <div className="w-full h-44 flex items-center justify-center bg-gradient-to-br from-[#190c42] via-[#0c0724] to-[#060312]">
           <Film className="w-9 h-9 text-violet-400" />
         </div>
       )}
